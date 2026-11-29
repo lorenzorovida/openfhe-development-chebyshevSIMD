@@ -1,7 +1,7 @@
 //==================================================================================
 // BSD 2-Clause License
 //
-// Copyright (c) 2014-2025, NJIT, Duality Technologies Inc. and other contributors
+// Copyright (c) 2014-2026, NJIT, Duality Technologies Inc. and other contributors
 //
 // All rights reserved.
 //
@@ -29,6 +29,13 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //==================================================================================
 
+#include <algorithm>
+#include <complex>
+#include <cstdint>
+#include <map>
+#include <utility>
+#include <vector>
+
 #include "benchmark/benchmark.h"
 #include "config_core.h"
 #include "cryptocontext.h"
@@ -40,13 +47,11 @@
 #include "scheme/ckksrns/gen-cryptocontext-ckksrns.h"
 #include "schemelet/rlwe-mp.h"
 
-#include <complex>
-#include <map>
-#include <vector>
-
 using namespace lbcrypto;
 
 struct fbt_config {
+    SecretKeyDist skd;
+    ScalingTechnique scalTech;
     BigInteger QBFVInit;
     BigInteger PInput;
     BigInteger POutput;
@@ -64,37 +69,81 @@ struct fbt_config {
 [[maybe_unused]] const BigInteger Q1(BigInteger(1) << 1);
 [[maybe_unused]] const BigInteger Q2(BigInteger(1) << 2);
 [[maybe_unused]] const BigInteger Q4(BigInteger(1) << 4);
+[[maybe_unused]] const BigInteger Q6(BigInteger(1) << 6);
 [[maybe_unused]] const BigInteger Q8(BigInteger(1) << 8);
+[[maybe_unused]] const BigInteger Q10(BigInteger(1) << 10);
 [[maybe_unused]] const BigInteger Q12(BigInteger(1) << 12);
+[[maybe_unused]] const BigInteger Q14(BigInteger(1) << 14);
+[[maybe_unused]] const BigInteger Q16(BigInteger(1) << 16);
+[[maybe_unused]] const BigInteger Q24(BigInteger(1) << 24);
+[[maybe_unused]] const BigInteger Q27(BigInteger(1) << 27);
+[[maybe_unused]] const BigInteger Q31(BigInteger(1) << 31);
 [[maybe_unused]] const BigInteger Q32(BigInteger(1) << 32);
 [[maybe_unused]] const BigInteger Q33(BigInteger(1) << 33);
+[[maybe_unused]] const BigInteger Q34(BigInteger(1) << 34);
 [[maybe_unused]] const BigInteger Q35(BigInteger(1) << 35);
 [[maybe_unused]] const BigInteger Q38(BigInteger(1) << 38);
+[[maybe_unused]] const BigInteger Q40(BigInteger(1) << 40);
+[[maybe_unused]] const BigInteger Q42(BigInteger(1) << 42);
+[[maybe_unused]] const BigInteger Q44(BigInteger(1) << 44);
+[[maybe_unused]] const BigInteger Q46(BigInteger(1) << 46);
 [[maybe_unused]] const BigInteger Q47(BigInteger(1) << 47);
+[[maybe_unused]] const BigInteger Q49(BigInteger(1) << 49);
+[[maybe_unused]] const BigInteger Q51(BigInteger(1) << 51);
 [[maybe_unused]] const BigInteger Q55(BigInteger(1) << 55);
 [[maybe_unused]] const BigInteger Q60(BigInteger(1) << 60);
 [[maybe_unused]] const BigInteger Q71(BigInteger(1) << 71);
 [[maybe_unused]] const BigInteger Q80(BigInteger(1) << 80);
 
 // clang-format off
-[[maybe_unused]] std::map<uint32_t, fbt_config> arblut_configs = {
-    //      QBFVInit, PInput, POutput,   Q, Bigq, scaleTHI, scaleStepTHI, order, numSlots, ringDim, dnum, lvlBudget
-    {1, {        Q60,     Q1,      Q1, Q33,  Q33,      1.0,          1.0,     1,  1 << 15, 1 << 15,    3, {3, 3}}},
-    {2, {        Q60,     Q2,      Q2, Q35,  Q35,     16.0,          1.0,     1,  1 << 16, 1 << 16,    3, {4, 4}}},
-    {4, {        Q60,     Q4,      Q4, Q38,  Q38,     32.0,          1.0,     1,  1 << 16, 1 << 16,    3, {4, 4}}},
-    {8, {        Q60,     Q8,      Q8, Q47,  Q47,     32.0,          1.0,     1,  1 << 16, 1 << 16,    4, {3, 3}}},
-    {12, {       Q80,    Q12,     Q12, Q55,  Q55,   2000.0,          1.0,     1,  1 << 17, 1 << 17,    3, {4, 4}}},
-    {32, {       Q80,    Q32,      Q4, Q71,  Q47,    256.0,         16.0,     1,  1 << 16, 1 << 16,    4, {3, 3}}}
+[[maybe_unused]] constexpr SecretKeyDist    SE = SPARSE_ENCAPSULATED;
+[[maybe_unused]] constexpr ScalingTechnique FM = FIXEDMANUAL;
+[[maybe_unused]] constexpr ScalingTechnique FA = FLEXIBLEAUTO;
+
+// Keyed by (log p, scaling technique). The order-1 rows (1 to 12 bits for both techniques, 14 and 16 bits for
+// FLEXIBLEAUTO) use, among the ring dimensions, level budgets and dnum values that keep the FBT output error below
+// Q/(2p) with probability 2^-40 per ciphertext (measured over all N coefficients on inputs covering every residue of
+// p), the configuration with the fastest FBT, at the smallest scaling factor (Q) that passes there. Ring dimensions
+// and dnum keep log(Q'_L P') within the 128-bit limits of AKP25 Table 1 for sparse secrets (767 / 1553 / 3104 bits
+// at N = 2^15 / 2^16 / 2^17).
+// The 14- and 16-bit rows rely on the degree-66 exp approximation that SPARSE_ENCAPSULATED uses above 12 bits.
+// No FIXEDMANUAL configuration meets the criterion at 14 or 16 bits within the 59-bit limit on scaling primes.
+// UNIFORM_TERNARY rows are left out until subring secret encapsulation (eprint 2025/1594) is implemented.
+[[maybe_unused]] std::map<std::pair<uint32_t, ScalingTechnique>, fbt_config> arblut_configs = {
+    // {log p, scalTech}, {skd, scalTech, QBFVInit, PInput, POutput, Q, Bigq, scaleTHI, scaleStepTHI, order,
+    //                     numSlots, ringDim, dnum, lvlBudget}
+    {{1, FM},  {SE, FM, Q60,  Q1,  Q1, Q34, Q34,    1.0,  1.0, 1, 1 << 15, 1 << 15, 4, {4, 3}}},
+    {{1, FA},  {SE, FA, Q60,  Q1,  Q1, Q24, Q24,    1.0,  1.0, 1, 1 << 15, 1 << 15, 2, {4, 3}}},
+    {{2, FM},  {SE, FM, Q60,  Q2,  Q2, Q33, Q33,   16.0,  1.0, 1, 1 << 15, 1 << 15, 6, {3, 2}}},
+    {{2, FA},  {SE, FA, Q60,  Q2,  Q2, Q24, Q24,   16.0,  1.0, 1, 1 << 15, 1 << 15, 3, {4, 3}}},
+    {{4, FM},  {SE, FM, Q60,  Q4,  Q4, Q38, Q38,   32.0,  1.0, 1, 1 << 16, 1 << 16, 3, {5, 4}}},
+    {{4, FA},  {SE, FA, Q60,  Q4,  Q4, Q27, Q27,   32.0,  1.0, 1, 1 << 15, 1 << 15, 4, {3, 3}}},
+    {{6, FM},  {SE, FM, Q60,  Q6,  Q6, Q42, Q42,   32.0,  1.0, 1, 1 << 16, 1 << 16, 4, {5, 4}}},
+    {{6, FA},  {SE, FA, Q60,  Q6,  Q6, Q31, Q31,   32.0,  1.0, 1, 1 << 16, 1 << 16, 2, {5, 4}}},
+    {{8, FM},  {SE, FM, Q60,  Q8,  Q8, Q46, Q46,   32.0,  1.0, 1, 1 << 16, 1 << 16, 4, {3, 3}}},
+    {{8, FA},  {SE, FA, Q60,  Q8,  Q8, Q35, Q35,   32.0,  1.0, 1, 1 << 16, 1 << 16, 2, {4, 3}}},
+    {{10, FM}, {SE, FM, Q60, Q10, Q10, Q51, Q51,  256.0,  1.0, 1, 1 << 17, 1 << 17, 3, {4, 3}}},
+    {{10, FA}, {SE, FA, Q60, Q10, Q10, Q40, Q40,  256.0,  1.0, 1, 1 << 16, 1 << 16, 4, {4, 3}}},
+    {{12, FM}, {SE, FM, Q80, Q12, Q12, Q55, Q55, 2000.0,  1.0, 1, 1 << 17, 1 << 17, 3, {4, 3}}},
+    {{12, FA}, {SE, FA, Q60, Q12, Q12, Q44, Q44, 2000.0,  1.0, 1, 1 << 16, 1 << 16, 6, {3, 3}}},
+    {{14, FA}, {SE, FA, Q60, Q14, Q14, Q49, Q49, 4096.0,  1.0, 1, 1 << 17, 1 << 17, 3, {4, 3}}},
+    {{16, FA}, {SE, FA, Q80, Q16, Q16, Q51, Q51, 16384.0, 1.0, 1, 1 << 17, 1 << 17, 3, {4, 3}}},
+    {{32, FM}, {SE, FM, Q80, Q32,  Q4, Q71, Q47,  256.0, 16.0, 1, 1 << 16, 1 << 16, 4, {3, 3}}}
 };
 // clang-format on
 
-[[maybe_unused]] static void ArbLUTBits(benchmark::internal::Benchmark* b) {
-    for (uint32_t bits : {12, 8, 4, 2, 1})
+[[maybe_unused]] static void ArbLUTBitsFM(benchmark::internal::Benchmark* b) {
+    for (uint32_t bits : {12, 10, 8, 6, 4, 2, 1})
+        b->ArgName("bits")->Arg(bits);
+}
+
+[[maybe_unused]] static void ArbLUTBitsFA(benchmark::internal::Benchmark* b) {
+    for (uint32_t bits : {16, 14, 12, 10, 8, 6, 4, 2, 1})
         b->ArgName("bits")->Arg(bits);
 }
 
 [[maybe_unused]] static void FBTSetup(benchmark::State& state) {
-    auto t = arblut_configs[12];
+    auto t = arblut_configs[{12, FM}];
 
     bool flagSP = (t.numSlots <= t.ringDim / 2);  // sparse packing
 
@@ -107,8 +156,8 @@ struct fbt_config {
     };
 
     std::vector<int64_t> x = {
-        (t.PInput.ConvertToInt<int64_t>() / 2), (t.PInput.ConvertToInt<int64_t>() / 2) + 1, 0, 3, 16, 33, 64,
-        (t.PInput.ConvertToInt<int64_t>() - 1)};
+            (t.PInput.ConvertToInt<int64_t>() / 2), (t.PInput.ConvertToInt<int64_t>() / 2) + 1, 0, 3, 16, 33, 64,
+            (t.PInput.ConvertToInt<int64_t>() - 1)};
     if (x.size() < t.numSlots)
         x = Fill<int64_t>(x, t.numSlots);
 
@@ -122,10 +171,10 @@ struct fbt_config {
 
     uint32_t dcrtBits = t.Bigq.GetMSB() - 1;
     CCParams<CryptoContextCKKSRNS> parameters;
-    parameters.SetSecretKeyDist(SPARSE_ENCAPSULATED);
+    parameters.SetSecretKeyDist(t.skd);
     parameters.SetSecurityLevel(HEStd_NotSet);
     parameters.SetScalingModSize(dcrtBits);
-    parameters.SetScalingTechnique(FIXEDMANUAL);
+    parameters.SetScalingTechnique(t.scalTech);
     parameters.SetFirstModSize(dcrtBits);
     parameters.SetNumLargeDigits(t.dnum);
     parameters.SetBatchSize(numSlotsCKKS);
@@ -133,9 +182,9 @@ struct fbt_config {
 
     uint32_t depth = 0;
     if (binaryLUT)
-        depth += FHECKKSRNS::GetFBTDepth(t.lvlb, coeffint, t.PInput, t.order, SPARSE_ENCAPSULATED);
+        depth += FHECKKSRNS::GetFBTDepth(t.lvlb, coeffint, t.PInput, t.order, t.skd);
     else
-        depth += FHECKKSRNS::GetFBTDepth(t.lvlb, coeffcomp, t.PInput, t.order, SPARSE_ENCAPSULATED);
+        depth += FHECKKSRNS::GetFBTDepth(t.lvlb, coeffcomp, t.PInput, t.order, t.skd);
     parameters.SetMultiplicativeDepth(depth);
 
     auto cc = GenCryptoContext(parameters);
@@ -150,17 +199,17 @@ struct fbt_config {
     while (state.KeepRunning()) {
         if (binaryLUT)
             cc->EvalFBTSetup(coeffint, numSlotsCKKS, t.PInput, t.POutput, t.Bigq, keyPair.publicKey, {0, 0}, t.lvlb, 0,
-                             0, t.order);
+                             0, t.order, t.numSlots);
         else
             cc->EvalFBTSetup(coeffcomp, numSlotsCKKS, t.PInput, t.POutput, t.Bigq, keyPair.publicKey, {0, 0}, t.lvlb, 0,
-                             0, t.order);
+                             0, t.order, t.numSlots);
     }
 
     cc->ClearStaticMapsAndVectors();
 }
 
 [[maybe_unused]] static void FBTKeyGen(benchmark::State& state) {
-    auto t = arblut_configs[12];
+    auto t = arblut_configs[{12, FM}];
 
     bool flagSP = (t.numSlots <= t.ringDim / 2);  // sparse packing
 
@@ -173,8 +222,8 @@ struct fbt_config {
     };
 
     std::vector<int64_t> x = {
-        (t.PInput.ConvertToInt<int64_t>() / 2), (t.PInput.ConvertToInt<int64_t>() / 2) + 1, 0, 3, 16, 33, 64,
-        (t.PInput.ConvertToInt<int64_t>() - 1)};
+            (t.PInput.ConvertToInt<int64_t>() / 2), (t.PInput.ConvertToInt<int64_t>() / 2) + 1, 0, 3, 16, 33, 64,
+            (t.PInput.ConvertToInt<int64_t>() - 1)};
     if (x.size() < t.numSlots)
         x = Fill<int64_t>(x, t.numSlots);
 
@@ -188,10 +237,10 @@ struct fbt_config {
 
     uint32_t dcrtBits = t.Bigq.GetMSB() - 1;
     CCParams<CryptoContextCKKSRNS> parameters;
-    parameters.SetSecretKeyDist(SPARSE_ENCAPSULATED);
+    parameters.SetSecretKeyDist(t.skd);
     parameters.SetSecurityLevel(HEStd_NotSet);
     parameters.SetScalingModSize(dcrtBits);
-    parameters.SetScalingTechnique(FIXEDMANUAL);
+    parameters.SetScalingTechnique(t.scalTech);
     parameters.SetFirstModSize(dcrtBits);
     parameters.SetNumLargeDigits(t.dnum);
     parameters.SetBatchSize(numSlotsCKKS);
@@ -199,9 +248,9 @@ struct fbt_config {
 
     uint32_t depth = 0;
     if (binaryLUT)
-        depth += FHECKKSRNS::GetFBTDepth(t.lvlb, coeffint, t.PInput, t.order, SPARSE_ENCAPSULATED);
+        depth += FHECKKSRNS::GetFBTDepth(t.lvlb, coeffint, t.PInput, t.order, t.skd);
     else
-        depth += FHECKKSRNS::GetFBTDepth(t.lvlb, coeffcomp, t.PInput, t.order, SPARSE_ENCAPSULATED);
+        depth += FHECKKSRNS::GetFBTDepth(t.lvlb, coeffcomp, t.PInput, t.order, t.skd);
     parameters.SetMultiplicativeDepth(depth);
 
     auto cc = GenCryptoContext(parameters);
@@ -215,12 +264,16 @@ struct fbt_config {
 
     if (binaryLUT)
         cc->EvalFBTSetup(coeffint, numSlotsCKKS, t.PInput, t.POutput, t.Bigq, keyPair.publicKey, {0, 0}, t.lvlb, 0, 0,
-                         t.order);
+                         t.order, t.numSlots);
     else
         cc->EvalFBTSetup(coeffcomp, numSlotsCKKS, t.PInput, t.POutput, t.Bigq, keyPair.publicKey, {0, 0}, t.lvlb, 0, 0,
-                         t.order);
+                         t.order, t.numSlots);
 
-    while (state.KeepRunning()) {
+    for (auto _ : state) {
+        state.PauseTiming();
+        CryptoContextImpl<DCRTPoly>::ClearEvalAutomorphismKeys();
+        CryptoContextImpl<DCRTPoly>::ClearEvalMultKeys();
+        state.ResumeTiming();
         cc->EvalBootstrapKeyGen(keyPair.secretKey, numSlotsCKKS);
         cc->EvalMultKeyGen(keyPair.secretKey);
     }
@@ -228,8 +281,8 @@ struct fbt_config {
     cc->ClearStaticMapsAndVectors();
 }
 
-[[maybe_unused]] static void FBTArbLUT(benchmark::State& state) {
-    auto t = arblut_configs[state.range(0)];
+[[maybe_unused]] static void FBTArbLUT(benchmark::State& state, ScalingTechnique scalTech) {
+    auto t = arblut_configs[{static_cast<uint32_t>(state.range(0)), scalTech}];
 
     bool flagSP = (t.numSlots <= t.ringDim / 2);  // sparse packing
 
@@ -242,8 +295,8 @@ struct fbt_config {
     };
 
     std::vector<int64_t> x = {
-        (t.PInput.ConvertToInt<int64_t>() / 2), (t.PInput.ConvertToInt<int64_t>() / 2) + 1, 0, 3, 16, 33, 64,
-        (t.PInput.ConvertToInt<int64_t>() - 1)};
+            (t.PInput.ConvertToInt<int64_t>() / 2), (t.PInput.ConvertToInt<int64_t>() / 2) + 1, 0, 3, 16, 33, 64,
+            (t.PInput.ConvertToInt<int64_t>() - 1)};
     if (x.size() < t.numSlots)
         x = Fill<int64_t>(x, t.numSlots);
 
@@ -257,10 +310,10 @@ struct fbt_config {
 
     uint32_t dcrtBits = t.Bigq.GetMSB() - 1;
     CCParams<CryptoContextCKKSRNS> parameters;
-    parameters.SetSecretKeyDist(SPARSE_ENCAPSULATED);
+    parameters.SetSecretKeyDist(t.skd);
     parameters.SetSecurityLevel(HEStd_NotSet);
     parameters.SetScalingModSize(dcrtBits);
-    parameters.SetScalingTechnique(FIXEDMANUAL);
+    parameters.SetScalingTechnique(t.scalTech);
     parameters.SetFirstModSize(dcrtBits);
     parameters.SetNumLargeDigits(t.dnum);
     parameters.SetBatchSize(numSlotsCKKS);
@@ -268,9 +321,9 @@ struct fbt_config {
 
     uint32_t depth = 0;
     if (binaryLUT)
-        depth += FHECKKSRNS::GetFBTDepth(t.lvlb, coeffint, t.PInput, t.order, SPARSE_ENCAPSULATED);
+        depth += FHECKKSRNS::GetFBTDepth(t.lvlb, coeffint, t.PInput, t.order, t.skd);
     else
-        depth += FHECKKSRNS::GetFBTDepth(t.lvlb, coeffcomp, t.PInput, t.order, SPARSE_ENCAPSULATED);
+        depth += FHECKKSRNS::GetFBTDepth(t.lvlb, coeffcomp, t.PInput, t.order, t.skd);
     parameters.SetMultiplicativeDepth(depth);
 
     auto cc = GenCryptoContext(parameters);
@@ -284,10 +337,10 @@ struct fbt_config {
 
     if (binaryLUT)
         cc->EvalFBTSetup(coeffint, numSlotsCKKS, t.PInput, t.POutput, t.Bigq, keyPair.publicKey, {0, 0}, t.lvlb, 0, 0,
-                         t.order);
+                         t.order, t.numSlots);
     else
         cc->EvalFBTSetup(coeffcomp, numSlotsCKKS, t.PInput, t.POutput, t.Bigq, keyPair.publicKey, {0, 0}, t.lvlb, 0, 0,
-                         t.order);
+                         t.order, t.numSlots);
 
     cc->EvalBootstrapKeyGen(keyPair.secretKey, numSlotsCKKS);
     cc->EvalMultKeyGen(keyPair.secretKey);
@@ -306,7 +359,7 @@ struct fbt_config {
             ctxtAfterFBT = cc->EvalFBT(ctxt, coeffint, t.PInput.GetMSB() - 1, ep->GetModulus(), t.scaleTHI, 0, t.order);
         else
             ctxtAfterFBT =
-                cc->EvalFBT(ctxt, coeffcomp, t.PInput.GetMSB() - 1, ep->GetModulus(), t.scaleTHI, 0, t.order);
+                    cc->EvalFBT(ctxt, coeffcomp, t.PInput.GetMSB() - 1, ep->GetModulus(), t.scaleTHI, 0, t.order);
         ctxtAfterFBT.reset();
     }
 
@@ -314,7 +367,7 @@ struct fbt_config {
 }
 
 [[maybe_unused]] static void FBTSignDigit32(benchmark::State& state) {
-    auto t = arblut_configs[32];
+    auto t = arblut_configs[{32, FM}];
 
     bool flagSP = (t.numSlots <= t.ringDim / 2);  // sparse packing
 
@@ -331,14 +384,14 @@ struct fbt_config {
     };
 
     std::vector<int64_t> x = {
-        t.PInput.ConvertToInt<int64_t>() / 2, t.PInput.ConvertToInt<int64_t>() / 2 + 1, 0, 3, 16, 33, 64,
-        t.PInput.ConvertToInt<int64_t>() - 1};
+            t.PInput.ConvertToInt<int64_t>() / 2, t.PInput.ConvertToInt<int64_t>() / 2 + 1, 0, 3, 16, 33, 64,
+            t.PInput.ConvertToInt<int64_t>() - 1};
     if (x.size() < t.numSlots)
         x = Fill<int64_t>(x, t.numSlots);
 
     auto exact(x);
     std::transform(x.begin(), x.end(), exact.begin(),
-                   [&](const int64_t& elem) { return (elem >= t.PInput.ConvertToDouble() / 2.); });
+                   [&](int64_t elem) { return (elem >= t.PInput.ConvertToDouble() / 2.); });
 
     std::vector<int64_t> coeffintMod;
     std::vector<std::complex<double>> coeffcompMod;
@@ -346,20 +399,19 @@ struct fbt_config {
     bool binaryLUT = (t.POutput.ConvertToInt() == 2) && (t.order == 1);
     if (binaryLUT) {
         coeffintMod = {funcMod(1), funcMod(0) - funcMod(1)};  // coeffs for [1, cos^2(pi x)], not [1, cos(2pi x)]
-    }
-    else {
+    } else {
         coeffcompMod =
-            GetHermiteTrigCoefficients(funcMod, t.POutput.ConvertToInt(), t.order, t.scaleTHI);  // divided by 2
+                GetHermiteTrigCoefficients(funcMod, t.POutput.ConvertToInt(), t.order, t.scaleTHI);  // divided by 2
         coeffcompStep = GetHermiteTrigCoefficients(funcStep, t.POutput.ConvertToInt(), t.order,
                                                    t.scaleStepTHI);  // divided by 2
     }
 
     uint32_t dcrtBits = t.Bigq.GetMSB() - 1;
     CCParams<CryptoContextCKKSRNS> parameters;
-    parameters.SetSecretKeyDist(SPARSE_ENCAPSULATED);
+    parameters.SetSecretKeyDist(t.skd);
     parameters.SetSecurityLevel(HEStd_NotSet);
     parameters.SetScalingModSize(dcrtBits);
-    parameters.SetScalingTechnique(FIXEDMANUAL);
+    parameters.SetScalingTechnique(t.scalTech);
     parameters.SetFirstModSize(dcrtBits);
     parameters.SetNumLargeDigits(t.dnum);
     parameters.SetBatchSize(numSlotsCKKS);
@@ -367,9 +419,9 @@ struct fbt_config {
 
     uint32_t depth = 0;
     if (binaryLUT)
-        depth += FHECKKSRNS::GetFBTDepth(t.lvlb, coeffintMod, t.PInput, t.order, SPARSE_ENCAPSULATED);
+        depth += FHECKKSRNS::GetFBTDepth(t.lvlb, coeffintMod, t.PInput, t.order, t.skd);
     else
-        depth += FHECKKSRNS::GetFBTDepth(t.lvlb, coeffcompMod, t.PInput, t.order, SPARSE_ENCAPSULATED);
+        depth += FHECKKSRNS::GetFBTDepth(t.lvlb, coeffcompMod, t.PInput, t.order, t.skd);
     parameters.SetMultiplicativeDepth(depth);
 
     auto cc = GenCryptoContext(parameters);
@@ -383,10 +435,10 @@ struct fbt_config {
 
     if (binaryLUT)
         cc->EvalFBTSetup(coeffintMod, numSlotsCKKS, t.POutput, t.PInput, t.Bigq, keyPair.publicKey, {0, 0}, t.lvlb, 0,
-                         0, t.order);
+                         0, t.order, t.numSlots);
     else
         cc->EvalFBTSetup(coeffcompMod, numSlotsCKKS, t.POutput, t.PInput, t.Bigq, keyPair.publicKey, {0, 0}, t.lvlb, 0,
-                         0, t.order);
+                         0, t.order, t.numSlots);
 
     cc->EvalBootstrapKeyGen(keyPair.secretKey, numSlotsCKKS);
     cc->EvalMultKeyGen(keyPair.secretKey);
@@ -407,18 +459,18 @@ struct fbt_config {
 
         uint32_t QBFVBits = t.Q.GetMSB() - 1;
 
-        auto Q      = t.Q;
+        auto Q = t.Q;
         auto PInput = t.PInput;
 
         BigInteger QNew;
 
-        const bool checkgt2       = t.POutput.ConvertToInt() > 2;
+        const bool checkgt2 = t.POutput.ConvertToInt() > 2;
         const uint32_t pDigitBits = t.POutput.GetMSB() - 1;
 
-        uint64_t scaleTHI        = t.scaleTHI;
-        bool step                = false;
-        bool go                  = QBFVBits > dcrtBits;
-        size_t levelsToDrop      = 0;
+        uint64_t scaleTHI = t.scaleTHI;
+        bool step = false;
+        bool go = QBFVBits > dcrtBits;
+        size_t levelsToDrop = 0;
         uint32_t postScalingBits = 0;
 
         // For arbitrary digit size, pNew > 2, the last iteration needs to evaluate step pNew not mod pNew.
@@ -430,8 +482,8 @@ struct fbt_config {
             encryptedDigit[0].SwitchModulus(t.Bigq, 1, 0, 0);
             encryptedDigit[1].SwitchModulus(t.Bigq, 1, 0, 0);
 
-            auto ctxt =
-                SchemeletRLWEMP::ConvertRLWEToCKKS(*cc, encryptedDigit, keyPair.publicKey, t.Bigq, numSlotsCKKS, depth);
+            auto ctxt = SchemeletRLWEMP::ConvertRLWEToCKKS(*cc, encryptedDigit, keyPair.publicKey, t.Bigq, numSlotsCKKS,
+                                                           depth);
 
             // Bootstrap the digit.
             Ciphertext<DCRTPoly> ctxtAfterFBT;
@@ -456,8 +508,7 @@ struct fbt_config {
                 PInput >>= pDigitBits;
                 QBFVBits -= pDigitBits;
                 postScalingBits += pDigitBits;
-            }
-            else {
+            } else {
                 ctxtBFV[0] = std::move(polys[0]);
                 ctxtBFV[1] = std::move(polys[1]);
             }
@@ -467,9 +518,9 @@ struct fbt_config {
             if (checkgt2 && !go && !step) {
                 if (!binaryLUT)
                     coeffcomp = coeffcompStep;
-                scaleTHI           = t.scaleStepTHI;
-                step               = true;
-                go                 = true;
+                scaleTHI = t.scaleStepTHI;
+                step = true;
+                go = true;
                 int64_t lvlsToDrop = GetMultiplicativeDepthByCoeffVector(coeffcompMod, true) -
                                      GetMultiplicativeDepthByCoeffVector(coeffcompStep, true);
                 if (coeffcompMod.size() > 4 && lvlsToDrop > 0)
@@ -481,7 +532,8 @@ struct fbt_config {
     cc->ClearStaticMapsAndVectors();
 }
 
-BENCHMARK(FBTArbLUT)->Unit(benchmark::kSecond)->Iterations(4)->Apply(ArbLUTBits);
+BENCHMARK_CAPTURE(FBTArbLUT, FM, FM)->Unit(benchmark::kSecond)->Iterations(4)->Apply(ArbLUTBitsFM);
+BENCHMARK_CAPTURE(FBTArbLUT, FA, FA)->Unit(benchmark::kSecond)->Iterations(4)->Apply(ArbLUTBitsFA);
 BENCHMARK(FBTSignDigit32)->Unit(benchmark::kSecond)->Iterations(4);
 BENCHMARK(FBTSetup)->Unit(benchmark::kSecond)->Iterations(10);
 BENCHMARK(FBTKeyGen)->Unit(benchmark::kSecond)->Iterations(4);

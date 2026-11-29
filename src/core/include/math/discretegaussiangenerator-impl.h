@@ -34,17 +34,22 @@
   the built-in C++ generator for 32-bit unsigned integers defined in <random>
  */
 
-#ifndef LBCRYPTO_INC_MATH_DISCRETEGAUSSIANGENERATOR_IMPL_H_
-#define LBCRYPTO_INC_MATH_DISCRETEGAUSSIANGENERATOR_IMPL_H_
-
-#include "math/discretegaussiangenerator.h"
-#include "utils/exception.h"
+#ifndef SRC_CORE_INCLUDE_MATH_DISCRETEGAUSSIANGENERATOR_IMPL_H_
+#define SRC_CORE_INCLUDE_MATH_DISCRETEGAUSSIANGENERATOR_IMPL_H_
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <limits>
 #include <memory>
+#include <random>
 #include <string>
+#include <typeinfo>
 #include <vector>
+
+#include "math/discretegaussiangenerator.h"
+#include "utils/exception.h"
+#include "utils/prng/blake2engine.h"
 
 namespace lbcrypto {
 
@@ -89,52 +94,83 @@ void DiscreteGaussianGeneratorImpl<VecType>::Initialize() {
 }
 
 template <typename VecType>
-int64_t DiscreteGaussianGeneratorImpl<VecType>::FindInVector(const std::vector<double>& S, double search) {
-    // STL binary search implementation
-    auto lower = std::lower_bound(S.begin(), S.end(), search);
-    if (lower != S.end())
-        return lower - S.begin() + 1;
-    OPENFHE_THROW("DGG Inversion Sampling. FindInVector value not found: " + std::to_string(search));
+int64_t DiscreteGaussianGeneratorImpl<VecType>::GenerateInt() const {
+    return GenerateInt(PseudoRandomNumberGenerator::GetPRNG());
 }
 
 template <typename VecType>
-int64_t DiscreteGaussianGeneratorImpl<VecType>::GenerateInt() const {
+int64_t DiscreteGaussianGeneratorImpl<VecType>::GenerateInt(PRNG& g) const {
+    const uint32_t w0{g()};
+    const uint32_t w1{g()};
+    return InversionSample(w0, w1);
+}
+
+template <typename VecType>
+int64_t DiscreteGaussianGeneratorImpl<VecType>::InversionSample(uint32_t w0, uint32_t w1) const {
+    static_assert(PRNG::min() == 0 && PRNG::max() == std::numeric_limits<uint32_t>::max(),
+                  "PRNG words must be uniform over all 32-bit values");
     // we need to use the binary uniform generator rather than regular continuous
     // distribution; see DG14 for details
-    double seed = std::uniform_real_distribution<double>(0.0, 1.0)(PseudoRandomNumberGenerator::GetPRNG()) - 0.5;
-    double tmp  = std::abs(seed) - m_a / 2;
-    return (tmp <= 0.0) ? 0 : FindInVector(m_vals, tmp) * (seed > 0.0 ? 1 : -1);
+    const double u{(static_cast<double>(w1) * 0x1p32 + static_cast<double>(w0)) * 0x1p-64};
+    const double seed{std::min(u, LARGEST_BELOW_ONE) - 0.5};
+    const double tmp{std::abs(seed) - m_a / 2};
+    const size_t head{std::min(m_vals.size(), HEAD_SIZE)};
+    size_t below{0};
+    for (size_t i = 0; i < head; ++i)
+        below += static_cast<size_t>(m_vals[i] < tmp);
+    if (below == head)
+        below += std::lower_bound(m_vals.begin() + head, m_vals.end(), tmp) - (m_vals.begin() + head);
+    if (below == m_vals.size() && tmp > 0.0)
+        OPENFHE_THROW("DGG Inversion Sampling. Value not found: " + std::to_string(tmp));
+    const int64_t mag{(tmp <= 0.0) ? 0 : static_cast<int64_t>(below) + 1};
+    return (seed > 0.0) ? mag : -mag;
+}
+
+template <typename VecType>
+template <typename Store>
+void DiscreteGaussianGeneratorImpl<VecType>::ForEachSample(uint32_t size, Store&& store) const {
+    auto& g = PseudoRandomNumberGenerator::GetPRNG();
+    if (!m_peikert) {
+        for (uint32_t i = 0; i < size; ++i)
+            store(i, GenerateIntegerKarney(0, m_std, g));
+    } else if (typeid(g) == typeid(default_prng::Blake2Engine)) {
+        auto& blake = static_cast<default_prng::Blake2Engine&>(g);
+        for (uint32_t i = 0; i < size; ++i) {
+            const uint32_t w0{blake.default_prng::Blake2Engine::operator()()};
+            const uint32_t w1{blake.default_prng::Blake2Engine::operator()()};
+            store(i, InversionSample(w0, w1));
+        }
+    } else {
+        for (uint32_t i = 0; i < size; ++i)
+            store(i, GenerateInt(g));
+    }
 }
 
 template <typename VecType>
 std::vector<int64_t> DiscreteGaussianGeneratorImpl<VecType>::GenerateIntVector(uint32_t size) const {
     std::vector<int64_t> ans(size);
-    for (uint32_t i = 0; i < size; ++i)
-        ans[i] = m_peikert ? GenerateInt() : GenerateIntegerKarney(0, m_std);
+    ForEachSample(size, [&ans](uint32_t i, int64_t val) { ans[i] = val; });
     return ans;
 }
 
 template <typename VecType>
 typename VecType::Integer DiscreteGaussianGeneratorImpl<VecType>::GenerateInteger(
-    const typename VecType::Integer& modulus) const {
-    auto val = m_peikert ? GenerateInt() : GenerateIntegerKarney(0, m_std);
-    return (val < 0) ? modulus - typename VecType::Integer(-val) : typename VecType::Integer(val);
+        const typename VecType::Integer& modulus) const {
+    return Residue(m_peikert ? GenerateInt() : GenerateIntegerKarney(0, m_std), modulus);
 }
 
 template <typename VecType>
 VecType DiscreteGaussianGeneratorImpl<VecType>::GenerateVector(uint32_t size,
                                                                const typename VecType::Integer& modulus) const {
     VecType ans(size, modulus);
-    for (uint32_t i = 0; i < size; ++i) {
-        auto val = m_peikert ? GenerateInt() : GenerateIntegerKarney(0, m_std);
-        ans[i]   = (val < 0) ? modulus - typename VecType::Integer(-val) : typename VecType::Integer(val);
-    }
+    const typename VecType::Integer q{modulus};
+    ForEachSample(size, [&ans, &q](uint32_t i, int64_t val) { ans[i] = Residue(val, q); });
     return ans;
 }
 
 template <typename VecType>
 typename VecType::Integer DiscreteGaussianGeneratorImpl<VecType>::GenerateInteger(
-    double mean, double stddev, size_t n, const typename VecType::Integer& modulus) const {
+        double mean, double stddev, size_t n, const typename VecType::Integer& modulus) const {
     double t = std::log2(n) * stddev;
 
     std::uniform_int_distribution<int32_t> uniform_int(std::floor(mean - t), std::ceil(mean + t));
@@ -162,8 +198,8 @@ int32_t DiscreteGaussianGeneratorImpl<VecType>::GenerateInteger(double mean, dou
     std::uniform_int_distribution<int32_t> uniform_int(std::floor(mean - t), std::ceil(mean + t));
     std::uniform_real_distribution<double> uniform_real(0.0, 1.0);
 
-    double sigmaFactor   = 1 / (-2. * stddev * stddev);
-    uint32_t count       = 0;
+    double sigmaFactor = 1 / (-2. * stddev * stddev);
+    uint32_t count = 0;
     const uint32_t limit = 10000;
 
     int32_t x;
@@ -183,10 +219,13 @@ int32_t DiscreteGaussianGeneratorImpl<VecType>::GenerateInteger(double mean, dou
 
 template <typename VecType>
 int64_t DiscreteGaussianGeneratorImpl<VecType>::GenerateIntegerKarney(double mean, double stddev) {
+    return GenerateIntegerKarney(mean, stddev, PseudoRandomNumberGenerator::GetPRNG());
+}
+
+template <typename VecType>
+int64_t DiscreteGaussianGeneratorImpl<VecType>::GenerateIntegerKarney(double mean, double stddev, PRNG& g) {
     std::uniform_int_distribution<int64_t> uniform_sign(0, 1);
     std::uniform_int_distribution<int64_t> uniform_j(0, std::ceil(stddev) - 1);
-
-    PRNG& g = PseudoRandomNumberGenerator::GetPRNG();
 
     while (true) {
         // STEP D1
@@ -204,8 +243,8 @@ int64_t DiscreteGaussianGeneratorImpl<VecType>::GenerateIntegerKarney(double mea
         // STEP D4
         double di0 = stddev * k + s * mean;
         int64_t i0 = std::ceil(di0);
-        double x0  = (i0 - di0) / stddev;
-        int64_t j  = uniform_j(g);
+        double x0 = (i0 - di0) / stddev;
+        int64_t j = uniform_j(g);
 
         double x = x0 + j / stddev;
 
@@ -265,8 +304,7 @@ bool DiscreteGaussianGeneratorImpl<VecType>::AlgorithmH(PRNG& g) {
             else if (h_a == h_b)  // numbers are equal - need higher precision
                 return AlgorithmHDouble(g);
         }
-    }
-    else {  // numbers are equal - need higher precision
+    } else {  // numbers are equal - need higher precision
         return AlgorithmHDouble(g);
     }
 }
@@ -294,7 +332,7 @@ template <typename VecType>
 bool DiscreteGaussianGeneratorImpl<VecType>::AlgorithmB(PRNG& g, int32_t k, double x) {
     std::uniform_real_distribution<float> dist(0.0, 1.0);
 
-    float y   = x;
+    float y = x;
     int32_t n = 0, m = 2 * k + 2;
     float z, r;
     float rTemp;
@@ -303,9 +341,8 @@ bool DiscreteGaussianGeneratorImpl<VecType>::AlgorithmB(PRNG& g, int32_t k, doub
         z = dist(g);
         if (z > y) {
             break;
-        }
-        else if (z < y) {
-            r     = dist(g);
+        } else if (z < y) {
+            r = dist(g);
             rTemp = (2 * k + x) / m;
             if (r > rTemp)
                 break;
@@ -313,8 +350,7 @@ bool DiscreteGaussianGeneratorImpl<VecType>::AlgorithmB(PRNG& g, int32_t k, doub
                 y = z;
             else  // r == Temp - need double precision
                 return AlgorithmBDouble(g, k, x);
-        }
-        else {  // z == x - need double precision
+        } else {  // z == x - need double precision
             return AlgorithmBDouble(g, k, x);
         }
     }
@@ -326,7 +362,7 @@ template <typename VecType>
 bool DiscreteGaussianGeneratorImpl<VecType>::AlgorithmBDouble(PRNG& g, int32_t k, double x) {
     std::uniform_real_distribution<double> dist(0.0, 1.0);
 
-    double y  = x;
+    double y = x;
     int32_t n = 0, m = 2 * k + 2;
     double z, r;
 
@@ -345,4 +381,4 @@ bool DiscreteGaussianGeneratorImpl<VecType>::AlgorithmBDouble(PRNG& g, int32_t k
 
 }  // namespace lbcrypto
 
-#endif
+#endif  // SRC_CORE_INCLUDE_MATH_DISCRETEGAUSSIANGENERATOR_IMPL_H_

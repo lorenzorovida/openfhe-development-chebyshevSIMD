@@ -29,15 +29,15 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //==================================================================================
 
-/**
-Base class for Lattice-based cryptography(LBC) Somewhat Homomorphic Encryption(SHE) algorithms.
+/*
+  Base class for key switching algorithms.
  */
 
 #include "keyswitch/keyswitch-base.h"
 
-#include "lattice/lat-hal.h"
 #include "ciphertext.h"
 #include "key/evalkey.h"
+#include "lattice/lat-hal.h"
 
 namespace lbcrypto {
 
@@ -46,6 +46,15 @@ Ciphertext<Element> KeySwitchBase<Element>::KeySwitch(ConstCiphertext<Element> c
                                                       const EvalKey<Element> evalKey) const {
     Ciphertext<Element> result = ciphertext->Clone();
     KeySwitchInPlace(result, evalKey);
+    return result;
+}
+
+template <typename Element>
+Ciphertext<Element> KeySwitchBase<Element>::KeySwitchAndModReduce(ConstCiphertext<Element> ciphertext,
+                                                                  const EvalKey<Element> evalKey,
+                                                                  uint32_t levels) const {
+    Ciphertext<Element> result = ciphertext->Clone();
+    KeySwitchAndModReduceInPlace(result, evalKey, levels);
     return result;
 }
 

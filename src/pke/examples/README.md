@@ -1,7 +1,7 @@
 OpenFHE Lattice Cryptography Library - Examples
 =============================================
 
-[License Information](License.md)
+[License Information](../../../LICENSE)
 
 Document Description
 ===================
@@ -22,10 +22,14 @@ File Listing
 - [advanced-ckks-bootstrapping.cpp](advanced-ckks-bootstrapping.cpp): an example showing CKKS bootstrapping for a ciphertext with sparse packing
 - [advanced-real-numbers.cpp](advanced-real-numbers.cpp): shows several advanced examples of approximate homomorphic encryption using CKKS
 - [advanced-real-numbers-128.cpp](advanced-real-numbers-128.cpp): shows several advanced examples of approximate homomorphic encryption using high-precision CKKS
+- [ckks-bootstrap-keys-serial.cpp](ckks-bootstrap-keys-serial.cpp): demonstrates serialization and deserialization of the CKKS bootstrapping keys (`SerializeEvalBootstrapKey` and `DeserializeEvalBootstrapKey`), so that bootstrapping can run on a party that did not generate the keys
+- [ckks-bootstrapping-leveled-keys.cpp](ckks-bootstrapping-leveled-keys.cpp): demonstrates generating the application's rotation keys at a reduced level (and CompressEvalKey) in a CKKS bootstrapping workload
 - [ckks-noise-flooding.cpp](ckks-noise-flooding.cpp): demonstrates use of experimental feature NOISE_FLOODING_DECRYPT mode in CKKS, which enhances security
+- [ckks-release-memory.cpp](ckks-release-memory.cpp): demonstrates how to release the memory held by the CKKS bootstrapping precomputations, comparing `ClearBootstrapPrecom` with `CryptoContextFactory<DCRTPoly>::ReleaseAllContexts`
 - [depth-bfvrns.cpp](depth-bfvrns.cpp): demonstrates use of the BFVrns scheme for basic homomorphic encryption
 - [depth-bfvrns-behz.cpp](depth-bfvrns-behz.cpp): demonstrates use of the BEHZ BFV variant for basic homomorphic encryption
 - [depth-bgvrns.cpp](depth-bgvrns.cpp): demonstrates use of the BGVrns scheme for basic homomorphic encryption
+- [FE-functional-bootstrapping-ckks.cpp](FE-functional-bootstrapping-ckks.cpp): demonstrates CKKS functional bootstrapping from Fourier extension, evaluating several functions on one refreshed ciphertext
 - [function-evaluation.cpp](function-evaluation.cpp): demonstrates the evaluation of a non-polynomial function using a Chebyshev approximation using CKKS
 - [functional-bootstrapping-ckks.cpp](functional-bootstrapping-ckks.cpp): demonstrates the evaluation of a discrete lookup table over a RLWE ciphertext using CKKS
 - [inner-product.cpp](inner-product.cpp): demonstrates the evaluation of inner product using CKKS and BFV
@@ -42,18 +46,29 @@ File Listing
 - [scheme-switching-serial.cpp](scheme-switching-serial.cpp): provides an example of CKKS <-> FHEW scheme switching with serialization
 - [simple-ckks-bootstrapping.cpp](simple-ckks-bootstrapping.cpp): simple example showing CKKS bootstrapping for a ciphertext with full packing
 - [simple-ckks-bootstrapping-composite-scaling.cpp](simple-ckks-bootstrapping-composite-scaling.cpp): single-precision CKKS bootstrapping in the CKKS composite scaling mode
-- [simple-complex-numbers.cpp.cpp](simple-complex-numbers.cpp): leveled FHE and bootstrapping examples for CKKS over complex numbers
+- [simple-complex-numbers.cpp](simple-complex-numbers.cpp): leveled FHE and bootstrapping examples for CKKS over complex numbers
+- [simple-composite-scaling-manual.cpp](simple-composite-scaling-manual.cpp): basic CKKS arithmetic in the COMPOSITESCALINGMANUAL mode, with the register word size and composite degree set explicitly
 - [simple-integers.cpp](simple-integers.cpp): simple example showing homomorphic additions, multiplications, and rotations for vectors of integers using BFVrns
 - [simple-integers-bgvrns.cpp](simple-integers-bgvrns.cpp): simple example showing homomorphic additions, multiplications, and rotations for vectors of integers using BGV
 - [simple-integers-serial.cpp](simple-integers-serial.cpp): simple example showing typical serialization/deserialization calls for a prototype computing homomorphic additions, multiplications, and rotations for vectors of integers using BFVrns
 - [simple-integers-serial-bgvrns.cpp](simple-integers-serial-bgvrns.cpp): simple example showing typical serialization/deserialization calls for a prototype computing homomorphic additions, multiplications, and rotations for vectors of integers using BGV
-- [simple-real-numbers.cpp](simple-real-numbers): simple example showing homomorphic additions, multiplications, and rotations for vectors of real numbers using CKKS
+- [simple-real-numbers.cpp](simple-real-numbers.cpp): simple example showing homomorphic additions, multiplications, and rotations for vectors of real numbers using CKKS
 - [simple-real-numbers-composite-scaling.cpp](simple-real-numbers-composite-scaling.cpp): basic CKKS arithmetic in the CKKS composite scaling mode
 - [simple-real-numbers-serial.cpp](simple-real-numbers-serial.cpp): simple example showing typical serialization/deserialization calls for a prototype computing homomorphic additions, multiplications, and rotations for vectors of integers using CKKS
 - [tckks-interactive-mp-bootstrapping.cpp](tckks-interactive-mp-bootstrapping.cpp): an example of $n$-party interactive bootstrapping
 - [tckks-interactive-mp-bootstrapping-Chebyshev.cpp](tckks-interactive-mp-bootstrapping-Chebyshev.cpp): an example of $n$-party interactive bootstrapping with Chebyshev interpolation
 - [threshold-fhe.cpp](threshold-fhe.cpp): shows several examples of threshold FHE in BGV, BFV, and CKKS
 - [threshold-fhe-5p.cpp](threshold-fhe-5p.cpp): shows example of threshold FHE with 5 parties in BFV
+
+*Documentation for advanced capabilities*
+
+- [CKKS_BOOTSTRAPPING.md](CKKS_BOOTSTRAPPING.md): the CKKS bootstrapping pipeline and its variants, the secret key distributions and their probabilities of failure, and the bootstrapping parameters
+- [CKKS_FUNCTIONAL_BOOTSTRAPING.md](CKKS_FUNCTIONAL_BOOTSTRAPING.md): CKKS functional bootstrapping, for lookup tables over integers and for smooth functions over real numbers (Fourier extension)
+- [CKKS_NOISE_FLOODING.md](CKKS_NOISE_FLOODING.md): the NOISE_FLOODING_DECRYPT mode of CKKS for $\textsf{IND-CPA}^D$ security
+- [COMPOSITE_SCALING.md](COMPOSITE_SCALING.md): the CKKS composite scaling modes, for scaling factors larger than the hardware word size
+- [FUNCTION_EVALUATION.md](FUNCTION_EVALUATION.md): evaluation of smooth functions in CKKS using Chebyshev approximation
+- [INTERACTIVE_BOOTSTRAPPING.md](INTERACTIVE_BOOTSTRAPPING.md): 2-party and $n$-party interactive CKKS bootstrapping
+- [SCHEME_SWITCHING_CAPABILITY.md](SCHEME_SWITCHING_CAPABILITY.md): switching between CKKS and FHEW ciphertexts
 
 How To Link Your Own Project After Having OpenFHE Installed
 ===================
@@ -78,17 +93,17 @@ Generating Cryptocontext using GenCryptoContext()
 1. Pick the scheme you want to use. I chose CKKS for our tutorial example.
 2. Include openfhe.h\
     **NOTE for OpenFHE contributors**\
-    Instead of including openfhe.h, your code should include gen-cryptocontext.h and the header with the scheme-specific context generator (scheme/<scheme>/cryptocontext-<scheme>.h). Example:
+    Instead of including openfhe.h, your code should include gen-cryptocontext.h and the header with the scheme-specific context generator (scheme/<scheme>rns/gen-cryptocontext-<scheme>rns.h). Example:
 ```
-    #include "scheme/ckks/cryptocontext-ckks.h"
+    #include "scheme/ckksrns/gen-cryptocontext-ckksrns.h"
     #include "gen-cryptocontext.h"
 ```
-3. Create a parameter object to be passed to GenCryptoContext(). Its generic form would look like this: CCParams<GeneratorName> parameters where GeneratorName is the name of the class defined in cryptocontext-<scheme>.h. In our case it is CryptoContextCKKS and the line to add is
+3. Create a parameter object to be passed to GenCryptoContext(). Its generic form would look like this: CCParams<GeneratorName> parameters where GeneratorName is the name of the class defined in gen-cryptocontext-<scheme>rns.h. In our case it is CryptoContextCKKSRNS and the line to add is
 ```
-    CCParams<CryptoContextCKKS<Element>> parameters;
+    CCParams<CryptoContextCKKSRNS> parameters;
     // std::cout << parameters << std::endl;  // prints all parameter values
 ```
-4. Adjust the parameters' values with set functions for CCParams<CryptoContextCKKS> as the object is created using default values from scheme/cryptocontextparams-defaults.h. The set functions can be found in scheme/cryptocontextparams-base.h. For example, we can set the multiplicative depth to be 1 as shown below.
+4. Adjust the parameters' values with set functions for CCParams<CryptoContextCKKSRNS> as the object is created using default values from scheme/gen-cryptocontext-params-defaults.h. The set functions can be found in scheme/gen-cryptocontext-params.h. For example, we can set the multiplicative depth to be 1 as shown below.
 ```
     parameters.SetMultiplicativeDepth(1);
 ```
@@ -105,9 +120,9 @@ Generating Cryptocontext using GenCryptoContext()
 
 Now your code should look like this:
 ```
-    #include "openfhe.h
+    #include "openfhe.h"
     ...........................................
-    CCParams<CryptoContextCKKS> parameters;
+    CCParams<CryptoContextCKKSRNS> parameters;
     parameters.SetMultiplicativeDepth(1);
     parameters.SetScalingModSize(50);
     parameters.SetBatchSize(8);
@@ -135,7 +150,7 @@ If the set function is called for a parameter which is not available for the giv
 
 **float standardDeviation** - error distribution parameter (recommended for advanced users), used for Gaussian error generation. The set method is `SetStandardDeviation`.
 
-**SecretKeyDist secretKeyDist** - secret key distribution: GAUSSIAN, UNIFORM_TERNARY, SPARSE_TERNARY, SPARSE_ENCAPSULATED. The set method is `SetSecretKeyDist`.
+**SecretKeyDist secretKeyDist** - secret key distribution: GAUSSIAN, UNIFORM_TERNARY, SPARSE_TERNARY, SPARSE_ENCAPSULATED, HYBRID_TERNARY. The set method is `SetSecretKeyDist`. For CKKS bootstrapping, HYBRID_TERNARY is recommended: it achieves a probability of failure below 2^-128 with a uniform ternary secret for all operations other than the bootstrapping modulus raise, so its security is that of uniform ternary secrets. SPARSE_ENCAPSULATED has the same bootstrapping behavior with a sparse main secret of Hamming weight 192, whose security is lower (kept for compatibility); UNIFORM_TERNARY can be used when uniform ternary secrets are required (probability of failure 2^-67 for N = 2^16 and 2^-27 for N = 2^17 with full packing); SPARSE_TERNARY is discouraged (about 2^-23 for N = 2^16). See [CKKS_BOOTSTRAPPING.md](CKKS_BOOTSTRAPPING.md). The sparse distributions (SPARSE_TERNARY and SPARSE_ENCAPSULATED, Hamming weight 192) should be used with the `HE_SPARSE_H192_128` security level (see `securityLevel` below); the other security levels treat them as uniform ternary secrets.
 
 **uint32_t maxRelinSkDeg** - max relinearization degree of secret key polynomial (used for lazy relinearization). The set method is `SetMaxRelinSkDeg`.
 
@@ -149,11 +164,11 @@ If the set function is called for a parameter which is not available for the giv
 
 **uint32_t batchSize** - max batch size of messages to be packed in encoding (number of slots). The set method is `SetBatchSize`.
 
-**ProxyReEncryptionMode PREMode** - PRE security mode IND-CPA, FIXED_NOISE_HRA. NOISE_FLOODING_HRA supported only in BGV for scaleTech=FIXEDMANUAL. The set method is `SetPREMode`.
+**ProxyReEncryptionMode PREMode** - PRE security mode: NOT_SET (the default), INDCPA, FIXED_NOISE_HRA, NOISE_FLOODING_HRA. With the default NOT_SET, proxy re-encryption is disabled and `ReKeyGen`/`ReEncrypt` throw for HYBRID key switching, so the mode has to be set explicitly to use PRE. NOISE_FLOODING_HRA supported only in BGV for scaleTech=FIXEDMANUAL. The set method is `SetPREMode`.
 
 **MultipartyMode multipartyMode (BFV/BGV only)** - multiparty security mode. The NOISE_FLOODING_MULTIPARTY mode adds extra noise and gives enhanced security compared to the FIXED_NOISE_MULTIPARTY mode. Not available for CKKS, but FIXED_NOISE_MULTIPARTY is used for CKKS internally. The set method is `SetMultipartyMode`.
 
-**DecryptionNoiseMode decryptionNoiseMode (CKKS only)** - NOISE_FLOODING_DECRYPT mode is more secure (provable secure) than FIXED_NOISE_DECRYPT, but it requires executing all computations twice. The set method is `SetPREMode`.
+**DecryptionNoiseMode decryptionNoiseMode (CKKS only)** - NOISE_FLOODING_DECRYPT mode is more secure (provable secure) than FIXED_NOISE_DECRYPT, but it requires executing all computations twice. The set method is `SetDecryptionNoiseMode`.
 
 **ExecutionMode executionMode (CKKS only)** - The execution mode is only used in NOISE_FLOODING_DECRYPT mode. The set method is `SetExecutionMode`.
 - EXEC_NOISE_ESTIMATION - we estimate the noise we need to add to the actual computation to guarantee good security.
@@ -178,13 +193,17 @@ If the set function is called for a parameter which is not available for the giv
 - **scalingModSize** is allowed for BGV with **scalTech = FIXEDMANUAL** and **scalingModSize** must be < 60 for CKKS and NATIVEINT=64
 - **firstModSize and scalingModSize** are not available for BGV if PREMode=NOISE_FLOODING_HRA.
 
-The set method is `SetFirstModSize`.
+The set methods are `SetFirstModSize` and `SetScalingModSize`.
 
 **uint32_t numLargeDigits** - number of digits in HYBRID key switching (see KeySwitchTechnique). The set method is `SetNumLargeDigits`.
 
 **uint32_t multiplicativeDepth** - the maximum number of multiplications (in a binary tree manner) we can perform before bootstrapping. Must be 0 for BGV if PREMode=NOISE_FLOODING_HRA. The set method is `SetMultiplicativeDepth`.
 
-**SecurityLevel securityLevel** - We use the values from the security standard at http://homomorphicencryption.org/wp-content/uploads/2018/11/HomomorphicEncryptionStandardv1.1.pdf for ring dimensions up to 32K, and from https://cic.iacr.org/p/1/4/26/pdf for 64K and 128K. Given the ring dimension and security level, we have upper bound of possible highest modulus (Q for BV or P*Q for HYBRID). The set method is `SetSecurityLevel`.
+**SecurityLevel securityLevel** - Given the ring dimension and security level, we have an upper bound of the possible highest modulus (Q for BV or P*Q for HYBRID); when the ring dimension is not set, the smallest ring dimension satisfying the bound is selected. The set method is `SetSecurityLevel`. The supported security levels are
+* `HEORG24_128`, `HEORG24_192`, and `HEORG24_256` (recommended): 128-, 192-, and 256-bit classical/quantum security (a single table per level applies to both classical and quantum attacks) according to Table 5.2 of the [Security Guidelines for Implementing Homomorphic Encryption](https://cic.iacr.org/p/1/4/26) (IACR Communications in Cryptology 1(4), 2025; also [ePrint 2024/463](https://eprint.iacr.org/2024/463)), estimated with the Lattice Estimator and the MATZOV cost model for uniform ternary (UNIFORM_TERNARY, HYBRID_TERNARY) and Gaussian (GAUSSIAN) secrets, for ring dimensions from 1K to 128K (2K to 128K for 192- and 256-bit security).
+* `HE_SPARSE_H192_128` (recommended for sparse secrets): 128-bit classical security for sparse ternary secrets of Hamming weight 192, i.e., for SPARSE_TERNARY and SPARSE_ENCAPSULATED, for ring dimensions 32K, 64K, and 128K (the ring dimensions used in CKKS bootstrapping; smaller moduli select 32K). The rows (maximal log2 of the modulus of 767, 1553, and 3104 bits) have work factors of 134.1, 134.0, and 135.7 bits, respectively, estimated with the [Lattice Estimator](https://github.com/malb/lattice-estimator/commit/6019056011d10d7e9c30a0d5da2d2f729fbc2eec) at commit 6019056 (MATZOV cost model, best attack `bdd_mitm_hybrid`). This level is defined only for these two secret key distributions; the other levels treat sparse secrets as uniform ternary secrets, which overestimates their security. There are no rows for ring dimensions below 32K, so a sparse secret with a smaller ring dimension is rejected by this level and must use `HEStd_NotSet` (with the security estimated by other means), or a non-sparse distribution with an `HEORG24_*` level.
+* `HEStd_128_classic`, `HEStd_192_classic`, `HEStd_256_classic`, `HEStd_128_quantum`, `HEStd_192_quantum`, and `HEStd_256_quantum`: the tables of the [Homomorphic Encryption Standard v1.1](http://homomorphicencryption.org/wp-content/uploads/2018/11/HomomorphicEncryptionStandardv1.1.pdf) (2018) for ring dimensions up to 32K, extended with the values of the 2024 guidelines for 64K and 128K. They are kept for backward compatibility; the `HEORG24_*` levels reflect more recent cryptanalysis and are up to a few bits more conservative, so they are recommended for new applications.
+* `HEStd_NotSet`: no security check is performed (the ring dimension must be set explicitly); intended for testing and for experts only.
 
 **uint32_t ringDim** - ring dimension N of the scheme : the ring is Z_Q[x] / (X^N+1). Must be > 0 for BGV if PREMode=NOISE_FLOODING_HRA. The set method is `SetRingDim`.
 

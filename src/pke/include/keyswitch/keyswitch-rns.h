@@ -33,12 +33,12 @@
  * Abstract interface class for the RNS versions of key switching algorithms
  */
 
-#ifndef LBCRYPTO_CRYPTO_KEYSWITCH_RNS_H
-#define LBCRYPTO_CRYPTO_KEYSWITCH_RNS_H
-
-#include "keyswitch/keyswitch-base.h"
+#ifndef SRC_PKE_INCLUDE_KEYSWITCH_KEYSWITCH_RNS_H_
+#define SRC_PKE_INCLUDE_KEYSWITCH_KEYSWITCH_RNS_H_
 
 #include <string>
+
+#include "keyswitch/keyswitch-base.h"
 
 /**
  * @namespace lbcrypto
@@ -47,27 +47,62 @@
 namespace lbcrypto {
 
 /**
- * @brief A child of KeySwitchBase for use with RNS keyswitching
- * @tparam Element a ring element.
+ * @brief Abstract base of the RNS (DCRTPoly) key switching methods.
+ *
+ * Adds serialization to KeySwitchBase<DCRTPoly>; the key switching operations themselves are implemented by the
+ * derived classes KeySwitchBV and KeySwitchHYBRID.
  */
 class KeySwitchRNS : public KeySwitchBase<DCRTPoly> {
-public:
+  public:
+    /**
+     * Virtual destructor.
+     */
     virtual ~KeySwitchRNS() = default;
 
+  protected:
+    /**
+     * Throws if the number of RNS limbs to drop from an evaluation key is not smaller than the number available.
+     *
+     * @param levels number of limbs to drop
+     * @param sizeQ number of limbs available
+     * @param what what the limbs belong to, for the message (e.g., "the modulus chain")
+     */
+    static void ValidateLevels(uint32_t levels, uint32_t sizeQ, const char* what) {
+        if (levels >= sizeQ)
+            OPENFHE_THROW("levels [" + std::to_string(levels) + "] must be smaller than the number of RNS limbs of " +
+                          what + " [" + std::to_string(sizeQ) + "]");
+    }
+
+  public:
     /////////////////////////////////////////
     // SERIALIZATION
     /////////////////////////////////////////
 
+    /**
+     * Serializes the object (no state of its own beyond the base class).
+     *
+     * @param ar archive to write to
+     */
     template <class Archive>
     void save(Archive& ar) const {
         ar(cereal::base_class<KeySwitchBase<DCRTPoly>>(this));
     }
 
+    /**
+     * Deserializes the object.
+     *
+     * @param ar archive to read from
+     */
     template <class Archive>
     void load(Archive& ar) {
         ar(cereal::base_class<KeySwitchBase<DCRTPoly>>(this));
     }
 
+    /**
+     * Name used to identify the class in serialized objects.
+     *
+     * @return the name of the class
+     */
     virtual std::string SerializedObjectName() const {
         return "KeySwitchRNS";
     }
@@ -75,4 +110,4 @@ public:
 
 }  // namespace lbcrypto
 
-#endif
+#endif  // SRC_PKE_INCLUDE_KEYSWITCH_KEYSWITCH_RNS_H_

@@ -34,49 +34,82 @@
  * Appendix of https://eprint.iacr.org/2021/204 for details.
  */
 
+#include "keyswitch/keyswitch-hybrid.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
 #include "ciphertext.h"
 #include "key/evalkeyrelin.h"
 #include "key/privatekey.h"
 #include "key/publickey.h"
-#include "keyswitch/keyswitch-hybrid.h"
 #include "scheme/ckksrns/ckksrns-cryptoparameters.h"
+#include "scheme/ckksrns/ckksrns-leveledshe.h"
 
 namespace lbcrypto {
 
 EvalKey<DCRTPoly> KeySwitchHYBRID::KeySwitchGenInternal(const PrivateKey<DCRTPoly> oldKey,
-                                                        const PrivateKey<DCRTPoly> newKey) const {
-    return KeySwitchHYBRID::KeySwitchGenInternal(oldKey, newKey, nullptr);
+                                                        const PrivateKey<DCRTPoly> newKey, uint32_t levels) const {
+    return KeySwitchHYBRID::KeySwitchGenInternal(oldKey, newKey, nullptr, levels);
 }
 
 EvalKey<DCRTPoly> KeySwitchHYBRID::KeySwitchGenInternal(const PrivateKey<DCRTPoly> oldKey,
                                                         const PrivateKey<DCRTPoly> newKey,
-                                                        const EvalKey<DCRTPoly> ekPrev) const {
+                                                        const EvalKey<DCRTPoly> ekPrev, uint32_t levels) const {
     const auto cryptoParams = std::dynamic_pointer_cast<CryptoParametersRNS>(newKey->GetCryptoParameters());
-    const auto& paramsQ     = cryptoParams->GetElementParams();
-    const auto& paramsQP    = cryptoParams->GetParamsQP();
-    const auto& pparamsQP   = paramsQP->GetParams();
+    const auto& paramsQ = cryptoParams->GetElementParams();
+    const auto& paramsP = cryptoParams->GetParamsP();
 
-    // skNew is currently in basis Q. This extends it to basis QP.
+    const uint32_t sizeQ = paramsQ->GetParams().size();
+    const uint32_t sizeP = paramsP->GetParams().size();
 
-    DCRTPoly sNewExt(paramsQP, Format::EVALUATION, true);
+    // a joint key (threshold FHE) is generated over the basis of the prior key: its level is taken from the prior
+    // key when none is requested, and must agree with the prior key otherwise
+    if (ekPrev != nullptr) {
+        const uint32_t sizePrevQP = ekPrev->GetAVector()[0].GetNumOfElements();
+        if (sizePrevQP <= sizeP || sizePrevQP > sizeQ + sizeP)
+            OPENFHE_THROW("the input evaluation key has " + std::to_string(sizePrevQP) +
+                          " RNS limbs, which does not match the basis Q*P of the crypto context");
+        const uint32_t levelsPrev = sizeQ + sizeP - sizePrevQP;
+        if (levels == 0)
+            levels = levelsPrev;
+        else if (levels != levelsPrev)
+            OPENFHE_THROW("the number of RNS limbs in the input evaluation key does not match the requested levels");
+    }
+
+    ValidateLevels(levels, sizeQ, "the modulus chain");
+
+    // the key is generated over the basis Q_l*P, where Q_l is Q with the last `levels` limbs dropped
+    const uint32_t sizeKeyQ = sizeQ - levels;
+    const uint32_t sizeKeyQP = sizeKeyQ + sizeP;
+
+    auto paramsQP = cryptoParams->GetParamsQP();
+    if (levels > 0)
+        paramsQP = std::make_shared<ParmType>(*paramsQ, sizeKeyQ, *paramsP, sizeP);
+    const auto& pparamsQP = paramsQP->GetParams();
+
+    // skNew is currently in basis Q. This extends it to basis (Q_l)P.
+
+    DCRTPoly sNewExt(paramsQP, Format::EVALUATION, false);
     const auto& sNew = newKey->GetPrivateElement();
 
     auto sNew0 = sNew.GetElementAtIndex(0);
     sNew0.SetFormat(Format::COEFFICIENT);
 
-    const uint32_t sizeQ  = paramsQ->GetParams().size();
-    const uint32_t sizeQP = paramsQP->GetParams().size();
-
-#pragma omp parallel for num_threads(OpenFHEParallelControls.GetThreadLimit(sizeQP))
-    for (uint32_t i = 0; i < sizeQP; ++i) {
-        if (i < sizeQ) {
+#pragma omp parallel for num_threads(OpenFHEParallelControls.GetThreadLimit(sizeKeyQP))
+    for (uint32_t i = 0; i < sizeKeyQP; ++i) {
+        if (i < sizeKeyQ) {
             auto tmp = sNew.GetElementAtIndex(i);
             tmp.SetFormat(Format::EVALUATION);
             sNewExt.SetElementAtIndex(i, std::move(tmp));
-        }
-        else {
-            auto tmp = sNew0;
-            tmp.SwitchModulus(pparamsQP[i]->GetModulus(), pparamsQP[i]->GetRootOfUnity(), 0, 0);
+        } else {
+            NativePoly tmp(pparamsQP[i], Format::COEFFICIENT);
+            tmp.SetValues(NativeVector(sNew0.GetValues(), pparamsQP[i]->GetModulus()), Format::COEFFICIENT);
             tmp.SetFormat(Format::EVALUATION);
             sNewExt.SetElementAtIndex(i, std::move(tmp));
         }
@@ -85,35 +118,38 @@ EvalKey<DCRTPoly> KeySwitchHYBRID::KeySwitchGenInternal(const PrivateKey<DCRTPol
     const auto ns = cryptoParams->GetNoiseScale();
 
     const uint32_t numPerPartQ = cryptoParams->GetNumPerPartQ();
-    const uint32_t numPartQ    = cryptoParams->GetNumPartQ();
+    // the number of digits of a key over Q_l: same formula as for the ciphertext digits
+    // in EvalKeySwitchPrecomputeCore
+    uint32_t numPartQ = cryptoParams->GetNumPartQ();
+    if (levels > 0)
+        numPartQ = cryptoParams->GetNumPartQl(sizeKeyQ);
     std::vector<DCRTPoly> av(numPartQ);
     std::vector<DCRTPoly> bv(numPartQ);
 
     DugType dug;
     auto dgg = cryptoParams->GetDiscreteGaussianGenerator();
 
-    const auto& sOld  = oldKey->GetPrivateElement();
+    const auto& sOld = oldKey->GetPrivateElement();
     const auto& PModq = cryptoParams->GetPModq();
 
 #pragma omp parallel for num_threads(OpenFHEParallelControls.GetThreadLimit(numPartQ)) private(dug, dgg)
     for (uint32_t part = 0; part < numPartQ; ++part) {
         auto a = (ekPrev == nullptr) ? DCRTPoly(dug, paramsQP, Format::EVALUATION) :  // single-key HE
-                                       ekPrev->GetAVector()[part];                                      // threshold HE
+                                       ekPrev->GetAVector()[part];                    // threshold HE
         DCRTPoly e(dgg, paramsQP, Format::EVALUATION);
-        DCRTPoly b(paramsQP, Format::EVALUATION, true);
+        DCRTPoly b(paramsQP, Format::EVALUATION, false);
 
         const uint32_t startPartIdx = numPerPartQ * part;
-        const uint32_t endPartIdx   = (sizeQ > (startPartIdx + numPerPartQ)) ? (startPartIdx + numPerPartQ) : sizeQ;
+        const uint32_t endPartIdx = (sizeKeyQ > (startPartIdx + numPerPartQ)) ? (startPartIdx + numPerPartQ) : sizeKeyQ;
 
-        for (uint32_t i = 0; i < sizeQP; ++i) {
-            const auto& ai  = a.GetElementAtIndex(i);
-            const auto& ei  = e.GetElementAtIndex(i);
+        for (uint32_t i = 0; i < sizeKeyQP; ++i) {
+            const auto& ai = a.GetElementAtIndex(i);
+            const auto& ei = e.GetElementAtIndex(i);
             const auto& sni = sNewExt.GetElementAtIndex(i);
 
             if (i < startPartIdx || i >= endPartIdx) {
                 b.SetElementAtIndex(i, (-ai * sni) + (ns * ei));
-            }
-            else {
+            } else {
                 const auto& soi = sOld.GetElementAtIndex(i);
                 b.SetElementAtIndex(i, (-ai * sni) + (ns * ei) + (PModq[i] * soi));
             }
@@ -129,26 +165,81 @@ EvalKey<DCRTPoly> KeySwitchHYBRID::KeySwitchGenInternal(const PrivateKey<DCRTPol
     return ek;
 }
 
+EvalKey<DCRTPoly> KeySwitchHYBRID::CompressEvalKey(const EvalKey<DCRTPoly> evalKey, uint32_t levels) const {
+    const auto cryptoParams = std::dynamic_pointer_cast<CryptoParametersRNS>(evalKey->GetCryptoParameters());
+
+    const auto& av = evalKey->GetAVector();
+    const auto& bv = evalKey->GetBVector();
+
+    const uint32_t sizeP = cryptoParams->GetParamsP()->GetParams().size();
+    const uint32_t sizeKeyQP = av[0].GetNumOfElements();
+    const uint32_t sizeKeyQ = sizeKeyQP - sizeP;
+
+    ValidateLevels(levels, sizeKeyQ, "the Q basis of the evaluation key");
+
+    const uint32_t newSizeQ = sizeKeyQ - levels;
+
+    // the compressed basis Q_l*P: the leading newSizeQ towers of the key's Q basis (a
+    // prefix of the context's Q) followed by the full auxiliary basis P
+    auto paramsQlP = std::make_shared<ParmType>(*av[0].GetParams(), newSizeQ, *cryptoParams->GetParamsP(), sizeP);
+
+    // the number of digits needed for a key over the compressed Q basis
+    uint32_t numPartQl = cryptoParams->GetNumPartQl(newSizeQ);
+    if (numPartQl > av.size())
+        numPartQl = static_cast<uint32_t>(av.size());
+
+    std::vector<DCRTPoly> avNew(numPartQl);
+    std::vector<DCRTPoly> bvNew(numPartQl);
+#pragma omp parallel for num_threads(OpenFHEParallelControls.GetThreadLimit(numPartQl))
+    for (uint32_t part = 0; part < numPartQl; ++part) {
+        avNew[part] = DCRTPoly(paramsQlP, Format::EVALUATION, false);
+        bvNew[part] = DCRTPoly(paramsQlP, Format::EVALUATION, false);
+        for (uint32_t i = 0; i < newSizeQ; ++i) {
+            avNew[part].SetElementAtIndex(i, av[part].GetElementAtIndex(i));
+            bvNew[part].SetElementAtIndex(i, bv[part].GetElementAtIndex(i));
+        }
+        for (uint32_t i = 0; i < sizeP; ++i) {
+            avNew[part].SetElementAtIndex(newSizeQ + i, av[part].GetElementAtIndex(sizeKeyQ + i));
+            bvNew[part].SetElementAtIndex(newSizeQ + i, bv[part].GetElementAtIndex(sizeKeyQ + i));
+        }
+    }
+
+    auto ek = std::make_shared<EvalKeyRelinImpl<DCRTPoly>>(evalKey->GetCryptoContext());
+    ek->SetAVector(std::move(avNew));
+    ek->SetBVector(std::move(bvNew));
+    ek->SetKeyTag(evalKey->GetKeyTag());
+    return ek;
+}
+
+uint32_t KeySwitchHYBRID::GetNumEvalKeyTowers(const std::shared_ptr<CryptoParametersBase<DCRTPoly>> cryptoParams,
+                                              uint32_t levels) const {
+    const auto cryptoParamsRNS = std::dynamic_pointer_cast<CryptoParametersRNS>(cryptoParams);
+
+    const uint32_t sizeQ = cryptoParamsRNS->GetElementParams()->GetParams().size();
+    ValidateLevels(levels, sizeQ, "the modulus chain");
+    return sizeQ - levels + cryptoParamsRNS->GetParamsP()->GetParams().size();
+}
+
 EvalKey<DCRTPoly> KeySwitchHYBRID::KeySwitchGenInternal(const PrivateKey<DCRTPoly> oldKey,
                                                         const PublicKey<DCRTPoly> newKey) const {
     const auto cryptoParams = std::dynamic_pointer_cast<CryptoParametersRNS>(newKey->GetCryptoParameters());
-    const auto& paramsQ     = cryptoParams->GetElementParams();
-    const auto& paramsQP    = cryptoParams->GetParamsQP();
+    const auto& paramsQ = cryptoParams->GetElementParams();
+    const auto& paramsQP = cryptoParams->GetParamsQP();
 
-    const uint32_t sizeQ  = paramsQ->GetParams().size();
+    const uint32_t sizeQ = paramsQ->GetParams().size();
     const uint32_t sizeQP = paramsQP->GetParams().size();
 
     const auto ns = cryptoParams->GetNoiseScale();
 
     const uint32_t numPerPartQ = cryptoParams->GetNumPerPartQ();
-    const uint32_t numPartQ    = cryptoParams->GetNumPartQ();
+    const uint32_t numPartQ = cryptoParams->GetNumPartQ();
     std::vector<DCRTPoly> av(numPartQ);
     std::vector<DCRTPoly> bv(numPartQ);
 
     TugType tug;
     auto dgg = cryptoParams->GetDiscreteGaussianGenerator();
 
-    const auto& sOld  = oldKey->GetPrivateElement();
+    const auto& sOld = oldKey->GetPrivateElement();
     const auto& newp0 = newKey->GetPublicElements().at(0);
     const auto& newp1 = newKey->GetPublicElements().at(1);
     const auto& PModq = cryptoParams->GetPModq();
@@ -159,12 +250,12 @@ EvalKey<DCRTPoly> KeySwitchHYBRID::KeySwitchGenInternal(const PrivateKey<DCRTPol
                                                                   DCRTPoly(tug, paramsQP, Format::EVALUATION);
         DCRTPoly e0(dgg, paramsQP, Format::EVALUATION);
         DCRTPoly e1(dgg, paramsQP, Format::EVALUATION);
-        DCRTPoly a(paramsQP, Format::EVALUATION, true);
-        DCRTPoly b(paramsQP, Format::EVALUATION, true);
+        DCRTPoly a(paramsQP, Format::EVALUATION, false);
+        DCRTPoly b(paramsQP, Format::EVALUATION, false);
 
         // starting and ending position of current part
         const uint32_t startPartIdx = numPerPartQ * part;
-        const uint32_t endPartIdx   = (sizeQ > startPartIdx + numPerPartQ) ? (startPartIdx + numPerPartQ) : sizeQ;
+        const uint32_t endPartIdx = (sizeQ > startPartIdx + numPerPartQ) ? (startPartIdx + numPerPartQ) : sizeQ;
 
         for (uint32_t i = 0; i < sizeQP; ++i) {
             const auto& ui = u.GetElementAtIndex(i);
@@ -179,8 +270,7 @@ EvalKey<DCRTPoly> KeySwitchHYBRID::KeySwitchGenInternal(const PrivateKey<DCRTPol
 
             if (i < startPartIdx || i >= endPartIdx) {
                 b.SetElementAtIndex(i, (newp0i * ui) + (ns * e0i));
-            }
-            else {
+            } else {
                 const auto& soi = sOld.GetElementAtIndex(i);
                 b.SetElementAtIndex(i, (newp0i * ui) + (ns * e0i) + (PModq[i] * soi));
             }
@@ -198,30 +288,77 @@ EvalKey<DCRTPoly> KeySwitchHYBRID::KeySwitchGenInternal(const PrivateKey<DCRTPol
 
 void KeySwitchHYBRID::KeySwitchInPlace(Ciphertext<DCRTPoly>& ciphertext, const EvalKey<DCRTPoly> ek) const {
     auto& cv = ciphertext->GetElements();
-    auto ba  = KeySwitchCore(cv.back(), ek);
-
+    auto ba = KeySwitchCore(cv.back(), ek);
     cv[0].SetFormat(Format::EVALUATION);
-    cv[0] += (*ba)[0];
-
+    cv[0] += ba[0];
     if (cv.size() > 2) {
         cv[1].SetFormat(Format::EVALUATION);
-        cv[1] += (*ba)[1];
+        cv[1] += ba[1];
+    } else {
+        cv[1] = ba[1];
     }
-    else {
-        cv[1] = (*ba)[1];
+    cv.resize(2);
+}
+
+namespace {
+
+// Fused ModDown + modulus reduction of one element in basis QlP; see DCRTPoly::ApproxModDownAndScale.
+DCRTPoly ApproxModDownAndScale(const DCRTPoly& c, uint32_t sizeQl, uint32_t levels,
+                               const std::shared_ptr<CryptoParametersCKKSRNS>& cryptoParams) {
+    const uint32_t sizeQ = cryptoParams->GetElementParams()->GetParams().size();
+    return c.ApproxModDownAndScale(
+            cryptoParams->GetParamsQlHybrid(sizeQl), cryptoParams->GetParamsQlHybrid(sizeQl - levels),
+            cryptoParams->GetParamsP(), cryptoParams->GetPInvModq(), cryptoParams->GetPModq(),
+            cryptoParams->GetPHatInvModp(), cryptoParams->GetPHatInvModpPrecon(), cryptoParams->GetPHatModq(),
+            cryptoParams->GetModqBarrettMu(), cryptoParams->GetqlInvModq(), sizeQ - sizeQl, levels);
+}
+
+std::shared_ptr<CryptoParametersCKKSRNS> GetCKKSParams(ConstCiphertext<DCRTPoly> ciphertext, const char* func) {
+    const auto cryptoParams = std::dynamic_pointer_cast<CryptoParametersCKKSRNS>(ciphertext->GetCryptoParameters());
+    if (!cryptoParams)
+        OPENFHE_THROW(std::string(func) + " requires parameters whose modulus reduction is DropLastElementAndScale.");
+    return cryptoParams;
+}
+
+}  // namespace
+
+void KeySwitchHYBRID::KeySwitchAndModReduceInPlace(Ciphertext<DCRTPoly>& ciphertext, const EvalKey<DCRTPoly> ek,
+                                                   uint32_t levels) const {
+    const auto cryptoParams = GetCKKSParams(ciphertext, __func__);
+
+    auto& cv = ciphertext->GetElements();
+    const auto paramsQl = cv[0].GetParams();
+    const uint32_t sizeQl = paramsQl->GetParams().size();
+    const auto& PModq = cryptoParams->GetPModq();
+
+    auto ba = EvalFastKeySwitchCoreExt(EvalKeySwitchPrecomputeCore(cv.back(), ek->GetCryptoParameters()), ek, paramsQl);
+
+    // the elements not being switched (c0, and c1 for a three-element ciphertext) are raised by P and added to
+    // the key switched terms in the extended basis; P * c has zero residues modulo P, so the fused ModDown of
+    // the sum equals c + ModDown(ba) exactly
+    const uint32_t numRaised = std::min<uint32_t>(cv.size() - 1, 2);
+    for (uint32_t k = 0; k < numRaised; ++k) {
+        cv[k].SetFormat(Format::EVALUATION);
+#pragma omp parallel for num_threads(OpenFHEParallelControls.GetThreadLimit(sizeQl))
+        for (uint32_t i = 0; i < sizeQl; ++i)
+            ba[k].GetAllElements()[i].MultAccEqNoCheck(cv[k].GetAllElements()[i], PModq[i]);
     }
 
+    cv[0] = ApproxModDownAndScale(ba[0], sizeQl, levels, cryptoParams);
+    cv[1] = ApproxModDownAndScale(ba[1], sizeQl, levels, cryptoParams);
     cv.resize(2);
+
+    LeveledSHECKKSRNS::ModReduceMetadataInPlace(ciphertext, sizeQl, levels, cryptoParams);
 }
 
 Ciphertext<DCRTPoly> KeySwitchHYBRID::KeySwitchExt(ConstCiphertext<DCRTPoly> ciphertext, bool addFirst) const {
     const auto cryptoParams = std::dynamic_pointer_cast<CryptoParametersCKKSRNS>(ciphertext->GetCryptoParameters());
 
-    const auto& cv    = ciphertext->GetElements();
+    const auto& cv = ciphertext->GetElements();
     const auto& PModq = cryptoParams->GetPModq();
 
-    const auto paramsP   = cryptoParams->GetParamsP();
-    const auto paramsQl  = cv[0].GetParams();
+    const auto paramsP = cryptoParams->GetParamsP();
+    const auto paramsQl = cv[0].GetParams();
     const auto paramsQlP = cv[0].GetExtendedCRTBasis(paramsP);
 
     const uint32_t sizeCv = cv.size();
@@ -244,57 +381,62 @@ Ciphertext<DCRTPoly> KeySwitchHYBRID::KeySwitchExt(ConstCiphertext<DCRTPoly> cip
 }
 
 Ciphertext<DCRTPoly> KeySwitchHYBRID::KeySwitchDown(ConstCiphertext<DCRTPoly> ciphertext) const {
-    const auto& cv       = ciphertext->GetElements();
+    const auto& cv = ciphertext->GetElements();
     const auto paramsQlP = cv[0].GetParams();
 
     const auto cryptoParams = std::dynamic_pointer_cast<CryptoParametersCKKSRNS>(ciphertext->GetCryptoParameters());
-    const auto paramsP      = cryptoParams->GetParamsP();
+    const auto paramsP = cryptoParams->GetParamsP();
 
-    // TODO : (Andrey) precompute paramsQl in cryptoparameters
     const uint32_t sizeQl = paramsQlP->GetParams().size() - paramsP->GetParams().size();
-    std::vector<NativeInteger> moduliQ(sizeQl);
-    std::vector<NativeInteger> rootsQ(sizeQl);
-    for (uint32_t i = 0; i < sizeQl; ++i) {
-        moduliQ[i] = paramsQlP->GetParams()[i]->GetModulus();
-        rootsQ[i]  = paramsQlP->GetParams()[i]->GetRootOfUnity();
-    }
-    const auto paramsQl = std::make_shared<ParmType>(paramsQlP->GetCyclotomicOrder(), moduliQ, rootsQ);
+    const auto paramsQl = cryptoParams->GetParamsQlHybrid(sizeQl);
 
     const PlaintextModulus t = (cryptoParams->GetNoiseScale() == 1) ? 0 : cryptoParams->GetPlaintextModulus();
 
-    std::vector<DCRTPoly> elements(2);
-    elements[0] = cv[0].ApproxModDown(paramsQl, cryptoParams->GetParamsP(), cryptoParams->GetPInvModq(),
-                                      cryptoParams->GetPInvModqPrecon(), cryptoParams->GetPHatInvModp(),
-                                      cryptoParams->GetPHatInvModpPrecon(), cryptoParams->GetPHatModq(),
-                                      cryptoParams->GetModqBarrettMu(), cryptoParams->GettInvModp(),
-                                      cryptoParams->GettInvModpPrecon(), t, cryptoParams->GettModqPrecon());
-    elements[1] = cv[1].ApproxModDown(paramsQl, cryptoParams->GetParamsP(), cryptoParams->GetPInvModq(),
-                                      cryptoParams->GetPInvModqPrecon(), cryptoParams->GetPHatInvModp(),
-                                      cryptoParams->GetPHatInvModpPrecon(), cryptoParams->GetPHatModq(),
-                                      cryptoParams->GetModqBarrettMu(), cryptoParams->GettInvModp(),
-                                      cryptoParams->GettInvModpPrecon(), t, cryptoParams->GettModqPrecon());
+    std::vector<DCRTPoly> elements;
+    elements.reserve(2);
+    elements.emplace_back(cv[0].ApproxModDown(paramsQl, cryptoParams->GetParamsP(), cryptoParams->GetPInvModq(),
+                                              cryptoParams->GetPInvModqPrecon(), cryptoParams->GetPHatInvModp(),
+                                              cryptoParams->GetPHatInvModpPrecon(), cryptoParams->GetPHatModq(),
+                                              cryptoParams->GetModqBarrettMu(), cryptoParams->GettInvModp(),
+                                              cryptoParams->GettInvModpPrecon(), t, cryptoParams->GettModqPrecon()));
+    elements.emplace_back(cv[1].ApproxModDown(paramsQl, cryptoParams->GetParamsP(), cryptoParams->GetPInvModq(),
+                                              cryptoParams->GetPInvModqPrecon(), cryptoParams->GetPHatInvModp(),
+                                              cryptoParams->GetPHatInvModpPrecon(), cryptoParams->GetPHatModq(),
+                                              cryptoParams->GetModqBarrettMu(), cryptoParams->GettInvModp(),
+                                              cryptoParams->GettInvModpPrecon(), t, cryptoParams->GettModqPrecon()));
 
     auto result = ciphertext->CloneEmpty();
     result->SetElements(std::move(elements));
     return result;
 }
 
+Ciphertext<DCRTPoly> KeySwitchHYBRID::KeySwitchDownAndModReduce(ConstCiphertext<DCRTPoly> ciphertext,
+                                                                uint32_t levels) const {
+    const auto cryptoParams = GetCKKSParams(ciphertext, __func__);
+
+    const auto& cv = ciphertext->GetElements();
+    const uint32_t sizeQl = cv[0].GetNumOfElements() - cryptoParams->GetParamsP()->GetParams().size();
+
+    std::vector<DCRTPoly> elements;
+    elements.reserve(2);
+    elements.emplace_back(ApproxModDownAndScale(cv[0], sizeQl, levels, cryptoParams));
+    elements.emplace_back(ApproxModDownAndScale(cv[1], sizeQl, levels, cryptoParams));
+
+    auto result = ciphertext->CloneEmpty();
+    result->SetElements(std::move(elements));
+    LeveledSHECKKSRNS::ModReduceMetadataInPlace(result, sizeQl, levels, cryptoParams);
+    return result;
+}
+
 DCRTPoly KeySwitchHYBRID::KeySwitchDownFirstElement(ConstCiphertext<DCRTPoly> ciphertext) const {
-    const auto& cv       = ciphertext->GetElements()[0];
+    const auto& cv = ciphertext->GetElements()[0];
     const auto paramsQlP = cv.GetParams();
 
     const auto cryptoParams = std::dynamic_pointer_cast<CryptoParametersCKKSRNS>(ciphertext->GetCryptoParameters());
-    const auto paramsP      = cryptoParams->GetParamsP();
+    const auto paramsP = cryptoParams->GetParamsP();
 
-    // TODO : (Andrey) precompute paramsQl in cryptoparameters
     const uint32_t sizeQl = paramsQlP->GetParams().size() - paramsP->GetParams().size();
-    std::vector<NativeInteger> moduliQ(sizeQl);
-    std::vector<NativeInteger> rootsQ(sizeQl);
-    for (uint32_t i = 0; i < sizeQl; ++i) {
-        moduliQ[i] = paramsQlP->GetParams()[i]->GetModulus();
-        rootsQ[i]  = paramsQlP->GetParams()[i]->GetRootOfUnity();
-    }
-    const auto paramsQl = std::make_shared<ParmType>(paramsQlP->GetCyclotomicOrder(), moduliQ, rootsQ);
+    const auto paramsQl = cryptoParams->GetParamsQlHybrid(sizeQl);
 
     const PlaintextModulus t = (cryptoParams->GetNoiseScale() == 1) ? 0 : cryptoParams->GetPlaintextModulus();
 
@@ -305,28 +447,26 @@ DCRTPoly KeySwitchHYBRID::KeySwitchDownFirstElement(ConstCiphertext<DCRTPoly> ci
                             cryptoParams->GettInvModpPrecon(), t, cryptoParams->GettModqPrecon());
 }
 
-std::shared_ptr<std::vector<DCRTPoly>> KeySwitchHYBRID::KeySwitchCore(const DCRTPoly& a,
-                                                                      const EvalKey<DCRTPoly> evalKey) const {
+std::vector<DCRTPoly> KeySwitchHYBRID::KeySwitchCore(const DCRTPoly& a, const EvalKey<DCRTPoly> evalKey) const {
     return EvalFastKeySwitchCore(EvalKeySwitchPrecomputeCore(a, evalKey->GetCryptoParameters()), evalKey,
                                  a.GetParams());
 }
 
 std::shared_ptr<std::vector<DCRTPoly>> KeySwitchHYBRID::EvalKeySwitchPrecomputeCore(
-    const DCRTPoly& c, std::shared_ptr<CryptoParametersBase<DCRTPoly>> cryptoParamsBase) const {
+        const DCRTPoly& c, std::shared_ptr<CryptoParametersBase<DCRTPoly>> cryptoParamsBase) const {
     const auto cryptoParams = std::dynamic_pointer_cast<CryptoParametersRNS>(cryptoParamsBase);
 
-    const auto paramsQl  = c.GetParams();
-    const auto paramsP   = cryptoParams->GetParamsP();
+    const auto paramsQl = c.GetParams();
+    const auto paramsP = cryptoParams->GetParamsP();
     const auto paramsQlP = c.GetExtendedCRTBasis(paramsP);
 
-    const uint32_t sizeQl  = paramsQl->GetParams().size();
-    const uint32_t sizeP   = paramsP->GetParams().size();
+    const uint32_t sizeQl = paramsQl->GetParams().size();
+    const uint32_t sizeP = paramsP->GetParams().size();
     const uint32_t sizeQlP = sizeQl + sizeP;
-    const uint32_t alpha   = cryptoParams->GetNumPerPartQ();
+    const uint32_t ringDim = paramsQl->GetRingDimension();
+    const uint32_t alpha = cryptoParams->GetNumPerPartQ();
     // The number of digits of the current ciphertext
-    uint32_t numPartQl = std::ceil(static_cast<double>(sizeQl) / alpha);
-    if (numPartQl > cryptoParams->GetNumberOfQPartitions())
-        numPartQl = cryptoParams->GetNumberOfQPartitions();
+    const uint32_t numPartQl = cryptoParams->GetNumPartQl(sizeQl);
 
     auto result = std::make_shared<std::vector<DCRTPoly>>(numPartQl);
 
@@ -335,99 +475,111 @@ std::shared_ptr<std::vector<DCRTPoly>> KeySwitchHYBRID::EvalKeySwitchPrecomputeC
     for (uint32_t part = 0; part < numPartQl; ++part) {
         DCRTPoly partsCt;
         if (part == numPartQl - 1) {
-            const auto& paramsPartQ = cryptoParams->GetParamsPartQ(part);
-
             uint32_t sizePartQl = sizeQl - alpha * part;
-            std::vector<NativeInteger> moduli(sizePartQl);
-            std::vector<NativeInteger> roots(sizePartQl);
-            for (uint32_t i = 0; i < sizePartQl; ++i) {
-                moduli[i] = paramsPartQ->GetParams()[i]->GetModulus();
-                roots[i]  = paramsPartQ->GetParams()[i]->GetRootOfUnity();
-            }
-            auto&& params = std::make_shared<ParmType>(paramsPartQ->GetCyclotomicOrder(), moduli, roots);
-            partsCt       = DCRTPoly(params, Format::EVALUATION, true);
-        }
-        else {
-            partsCt = DCRTPoly(cryptoParams->GetParamsPartQ(part), Format::EVALUATION, true);
+            auto&& params = std::make_shared<ParmType>(*cryptoParams->GetParamsPartQ(part), sizePartQl);
+            partsCt = DCRTPoly(params, Format::EVALUATION, false);
+        } else {
+            partsCt = DCRTPoly(cryptoParams->GetParamsPartQ(part), Format::EVALUATION, false);
         }
 
-        const uint32_t sizePartQl   = partsCt.GetNumOfElements();
+        const uint32_t sizePartQl = partsCt.GetNumOfElements();
         const uint32_t startPartIdx = alpha * part;
-        for (uint32_t i = 0, idx = startPartIdx; i < sizePartQl; ++i, ++idx)
-            partsCt.SetElementAtIndex(i, c.GetElementAtIndex(idx));
+        const uint32_t threads = DCRTPoly::ApproxSwitchCRTBasisThreads(ringDim, sizePartQl, sizeQlP - sizePartQl);
 
-        partsCt.SetFormat(Format::COEFFICIENT);
+        auto& partTowers = partsCt.GetAllElements();
+#pragma omp parallel for num_threads(OpenFHEParallelControls.GetThreadLimit(threads))
+        for (uint32_t i = 0; i < sizePartQl; ++i) {
+            partTowers[i] = c.GetElementAtIndex(startPartIdx + i);
+            partTowers[i].SetFormat(Format::COEFFICIENT);
+        }
+        partsCt.OverrideFormat(Format::COEFFICIENT);
+
         auto partsCtCompl = partsCt.ApproxSwitchCRTBasis(cryptoParams->GetParamsPartQ(part),
                                                          cryptoParams->GetParamsComplPartQ(sizeQl - 1, part),
                                                          cryptoParams->GetPartQlHatInvModq(part, sizePartQl - 1),
                                                          cryptoParams->GetPartQlHatInvModqPrecon(part, sizePartQl - 1),
                                                          cryptoParams->GetPartQlHatModp(sizeQl - 1, part),
                                                          cryptoParams->GetmodComplPartqBarrettMu(sizeQl - 1, part));
-        partsCtCompl.SetFormat(Format::EVALUATION);
 
-        (*result)[part] = DCRTPoly(paramsQlP, Format::EVALUATION, true);
+        (*result)[part] = DCRTPoly(paramsQlP, Format::EVALUATION, false);
 
         const uint32_t endPartIdx = startPartIdx + sizePartQl;
-        for (uint32_t i = 0; i < startPartIdx; ++i)
-            (*result)[part].SetElementAtIndex(i, std::move(partsCtCompl.GetElementAtIndex(i)));
-        for (uint32_t i = startPartIdx; i < endPartIdx; ++i)
-            (*result)[part].SetElementAtIndex(i, c.GetElementAtIndex(i));
-        for (uint32_t i = endPartIdx; i < sizeQlP; ++i)
-            (*result)[part].SetElementAtIndex(i, std::move(partsCtCompl.GetElementAtIndex(i - sizePartQl)));
+        auto& digitTowers = (*result)[part].GetAllElements();
+        auto& complTowers = partsCtCompl.GetAllElements();
+#pragma omp parallel for num_threads(OpenFHEParallelControls.GetThreadLimit(threads))
+        for (uint32_t i = 0; i < sizeQlP; ++i) {
+            if (i >= startPartIdx && i < endPartIdx) {
+                digitTowers[i] = c.GetElementAtIndex(i);
+            } else {
+                digitTowers[i] = std::move(complTowers[(i < startPartIdx) ? i : i - sizePartQl]);
+                digitTowers[i].SetFormat(Format::EVALUATION);
+            }
+        }
     }
     return result;
 }
 
-std::shared_ptr<std::vector<DCRTPoly>> KeySwitchHYBRID::EvalFastKeySwitchCore(
-    const std::shared_ptr<std::vector<DCRTPoly>> digits, const EvalKey<DCRTPoly> evalKey,
-    const std::shared_ptr<ParmType> paramsQl) const {
+std::vector<DCRTPoly> KeySwitchHYBRID::EvalFastKeySwitchCore(const std::shared_ptr<std::vector<DCRTPoly>> digits,
+                                                             const EvalKey<DCRTPoly> evalKey,
+                                                             const std::shared_ptr<ParmType> paramsQl) const {
     const auto cryptoParams = std::dynamic_pointer_cast<CryptoParametersRNS>(evalKey->GetCryptoParameters());
 
     const PlaintextModulus t = (cryptoParams->GetNoiseScale() == 1) ? 0 : cryptoParams->GetPlaintextModulus();
 
-    auto result  = EvalFastKeySwitchCoreExt(digits, evalKey, paramsQl);
-    (*result)[0] = (*result)[0].ApproxModDown(paramsQl, cryptoParams->GetParamsP(), cryptoParams->GetPInvModq(),
-                                              cryptoParams->GetPInvModqPrecon(), cryptoParams->GetPHatInvModp(),
-                                              cryptoParams->GetPHatInvModpPrecon(), cryptoParams->GetPHatModq(),
-                                              cryptoParams->GetModqBarrettMu(), cryptoParams->GettInvModp(),
-                                              cryptoParams->GettInvModpPrecon(), t, cryptoParams->GettModqPrecon());
-    (*result)[1] = (*result)[1].ApproxModDown(paramsQl, cryptoParams->GetParamsP(), cryptoParams->GetPInvModq(),
-                                              cryptoParams->GetPInvModqPrecon(), cryptoParams->GetPHatInvModp(),
-                                              cryptoParams->GetPHatInvModpPrecon(), cryptoParams->GetPHatModq(),
-                                              cryptoParams->GetModqBarrettMu(), cryptoParams->GettInvModp(),
-                                              cryptoParams->GettInvModpPrecon(), t, cryptoParams->GettModqPrecon());
+    auto result = EvalFastKeySwitchCoreExt(digits, evalKey, paramsQl);
+    result[0] = result[0].ApproxModDown(paramsQl, cryptoParams->GetParamsP(), cryptoParams->GetPInvModq(),
+                                        cryptoParams->GetPInvModqPrecon(), cryptoParams->GetPHatInvModp(),
+                                        cryptoParams->GetPHatInvModpPrecon(), cryptoParams->GetPHatModq(),
+                                        cryptoParams->GetModqBarrettMu(), cryptoParams->GettInvModp(),
+                                        cryptoParams->GettInvModpPrecon(), t, cryptoParams->GettModqPrecon());
+    result[1] = result[1].ApproxModDown(paramsQl, cryptoParams->GetParamsP(), cryptoParams->GetPInvModq(),
+                                        cryptoParams->GetPInvModqPrecon(), cryptoParams->GetPHatInvModp(),
+                                        cryptoParams->GetPHatInvModpPrecon(), cryptoParams->GetPHatModq(),
+                                        cryptoParams->GetModqBarrettMu(), cryptoParams->GettInvModp(),
+                                        cryptoParams->GettInvModpPrecon(), t, cryptoParams->GettModqPrecon());
     return result;
 }
 
-std::shared_ptr<std::vector<DCRTPoly>> KeySwitchHYBRID::EvalFastKeySwitchCoreExt(
-    const std::shared_ptr<std::vector<DCRTPoly>> digits, const EvalKey<DCRTPoly> evalKey,
-    const std::shared_ptr<ParmType> paramsQl) const {
-    const auto paramsQlP   = (*digits)[0].GetParams();
+std::vector<DCRTPoly> KeySwitchHYBRID::EvalFastKeySwitchCoreExt(const std::shared_ptr<std::vector<DCRTPoly>> digits,
+                                                                const EvalKey<DCRTPoly> evalKey,
+                                                                const std::shared_ptr<ParmType> paramsQl) const {
+    const auto paramsQlP = (*digits)[0].GetParams();
     const uint32_t sizeQlP = paramsQlP->GetParams().size();
 
-    const uint32_t limit  = digits->size();
+    const uint32_t limit = digits->size();
     const uint32_t sizeQl = paramsQl->GetParams().size();
-    auto&& cryptoParams   = std::dynamic_pointer_cast<CryptoParametersRNS>(evalKey->GetCryptoParameters());
-    const uint32_t delta  = cryptoParams->GetElementParams()->GetParams().size() - sizeQl;
+    auto&& cryptoParams = std::dynamic_pointer_cast<CryptoParametersRNS>(evalKey->GetCryptoParameters());
 
     const auto& av = evalKey->GetAVector();
     const auto& bv = evalKey->GetBVector();
 
-    auto result = std::make_shared<std::vector<DCRTPoly>>();
-    result->reserve(2);
-    result->emplace_back(paramsQlP, Format::EVALUATION, true);
-    result->emplace_back(paramsQlP, Format::EVALUATION, true);
-    auto& elements = (*result);
+    // key may have fewer towers in its Q basis than the cryptocontext, so towers indexed relative
+    // to key's own basis
+    const uint32_t sizeP = cryptoParams->GetParamsP()->GetParams().size();
+    const uint32_t sizeKeyQ = av[0].GetNumOfElements() - sizeP;
+    if (sizeQl > sizeKeyQ)
+        OPENFHE_THROW("The ciphertext requires an evaluation key with at least " + std::to_string(sizeQl) +
+                      " RNS limbs in its Q basis, but the key has only " + std::to_string(sizeKeyQ) +
+                      "; use a key generated at a smaller level");
+    const uint32_t delta = sizeKeyQ - sizeQl;
 
-    for (uint32_t j = 0; j < limit; ++j) {
+    std::vector<DCRTPoly> result;
+    result.reserve(2);
+    result.emplace_back(paramsQlP, Format::EVALUATION, false);
+    result.emplace_back(paramsQlP, Format::EVALUATION, false);
+
 #pragma omp parallel for num_threads(OpenFHEParallelControls.GetThreadLimit(sizeQlP))
-        for (uint32_t i = 0; i < sizeQlP; ++i) {
-            const auto idx  = (i >= sizeQl) ? i + delta : i;
+    for (uint32_t i = 0; i < sizeQlP; ++i) {
+        const auto idx = (i >= sizeQl) ? i + delta : i;
+        const auto& c0i = (*digits)[0].GetElementAtIndex(i);
+        auto& r0 = result[0].GetAllElements()[i];
+        auto& r1 = result[1].GetAllElements()[i];
+        r0 = c0i.Times(bv[0].GetElementAtIndex(idx));
+        r1 = c0i.Times(av[0].GetElementAtIndex(idx));
+        for (uint32_t j = 1; j < limit; ++j) {
             const auto& cji = (*digits)[j].GetElementAtIndex(i);
-            const auto& bji = bv[j].GetElementAtIndex(idx);
-            const auto& aji = av[j].GetElementAtIndex(idx);
-            elements[0].SetElementAtIndex(i, elements[0].GetElementAtIndex(i) + cji * bji);
-            elements[1].SetElementAtIndex(i, elements[1].GetElementAtIndex(i) + cji * aji);
+            r0.MultAccEqNoCheck(cji, bv[j].GetElementAtIndex(idx));
+            r1.MultAccEqNoCheck(cji, av[j].GetElementAtIndex(idx));
         }
     }
 
