@@ -1550,6 +1550,407 @@ Ciphertext<DCRTPoly> FHECKKSRNS::EvalBootstrapStCFirstBits(ConstCiphertext<DCRTP
     uint32_t slots           = ciphertext->GetSlots();
     auto elementParamsRaised = *(cryptoParams->GetElementParams());
     // For FLEXIBLEAUTOEXT we raised ciphertext does not include extra modulus
+    // as it is multiplied by auxiliary plaintext
+    if (st == FLEXIBLEAUTOEXT)
+        elementParamsRaised.PopLastParam();
+
+    auto paramsQ   = elementParamsRaised.GetParams();
+    uint32_t sizeQ = paramsQ.size();
+    std::vector<NativeInteger> moduli(sizeQ);
+    std::vector<NativeInteger> roots(sizeQ);
+    for (uint32_t i = 0; i < sizeQ; ++i) {
+        moduli[i] = paramsQ[i]->GetModulus();
+        roots[i]  = paramsQ[i]->GetRootOfUnity();
+    }
+    auto elementParamsRaisedPtr =
+        std::make_shared<ILDCRTParams<DCRTPoly::Integer>>(cc->GetCyclotomicOrder(), moduli, roots);
+
+    double qDouble = GetBigModulus(cryptoParams);
+    double powP    = std::pow(2, cryptoParams->GetPlaintextModulus());
+    int32_t deg    = std::round(std::log2(qDouble / powP));
+#if NATIVEINT != 128
+    if (deg > static_cast<int32_t>(m_correctionFactor) && st != COMPOSITESCALINGAUTO && st != COMPOSITESCALINGMANUAL) {
+        OPENFHE_THROW("Degree [" + std::to_string(deg) + "] must be less than or equal to the correction factor [" +
+                      std::to_string(m_correctionFactor) + "].");
+    }
+#endif
+    uint32_t correction = m_correctionFactor - deg;
+    double post         = std::pow(2, static_cast<double>(deg));
+
+    // TODO: YSP Can be extended to FLEXIBLE* scaling techniques as well as the closeness of 2^p to moduli is no longer needed
+    double pre      = (compositeDegree > 1) ? cryptoParams->GetScalingFactorReal(0) / qDouble : 1. / post;
+    uint64_t scalar = std::llround(post);
+
+    //------------------------------------------------------------------------------
+    // SETTING PARAMETERS FOR APPROXIMATE MODULAR REDUCTION
+    //------------------------------------------------------------------------------
+
+    auto algo = cc->GetScheme();
+    auto N    = cc->GetRingDimension();
+    auto& p   = GetBootPrecom(slots);
+
+    // Coefficients of the Chebyshev series interpolating 1/(2 Pi) Sin(2 Pi K x)
+    std::vector<double> coefficients;
+    double k = 0;
+
+    if (cryptoParams->GetSecretKeyDist() == SPARSE_TERNARY) {
+        coefficients = g_coefficientsSparse;
+        // k = K_SPARSE;
+        k = 1.0;  // do not divide by k as we already did it during precomputation
+    }
+    else if (cryptoParams->GetSecretKeyDist() == SPARSE_ENCAPSULATED) {
+        coefficients = g_coefficientsSparseEncapsulated;
+        k            = 1.0;  // do not divide by k as we already did it during precomputation
+    }
+    else {
+        // For larger composite degrees, larger K used to achieve a reasonable probability of failure
+        if ((compositeDegree == 1) || ((compositeDegree == 2) && (N < (1 << 17)))) {
+            coefficients = g_coefficientsUniform;
+            k            = K_UNIFORM;
+        }
+        else {
+            coefficients = g_coefficientsUniform;
+            k            = K_UNIFORM;
+        }
+    }
+
+    // no linear transformations are needed for Chebyshev series as the range has been normalized to [-1,1]
+    double coeffLowerBound = -1.0;
+    double coeffUpperBound = 1.0;
+
+    bool isLTBootstrap = (p.m_paramsEnc.lvlb == 1) && (p.m_paramsDec.lvlb == 1);
+
+    //------------------------------------------------------------------------------
+    // Dropping Unnecessary Towers
+    //------------------------------------------------------------------------------
+    // Only work with the minimum number of required levels.
+    auto ctxtDepleted = ciphertext->Clone();
+
+    // AA: Revisit to clean up and fix for compositeScaling
+    auto expectedLevel = L0 - (p.m_paramsDec.lvlb + 2 + (st == FLEXIBLEAUTOEXT));
+
+    if (ctxtDepleted->GetLevel() + compositeDegree * (ctxtDepleted->GetNoiseScaleDeg() - 1) > expectedLevel) {
+        OPENFHE_THROW("Not enough levels to perform Bootstrapping.");
+    }
+
+    algo->ModReduceInternalInPlace(ctxtDepleted, compositeDegree * (ctxtDepleted->GetNoiseScaleDeg() - 1));
+    auto ctxtLevel = ctxtDepleted->GetLevel();
+
+    if (st == FIXEDMANUAL || st == FIXEDAUTO) {
+        if (ctxtDepleted->GetLevel() < expectedLevel) {
+            cc->GetScheme()->LevelReduceInternalInPlace(ctxtDepleted, expectedLevel - ctxtDepleted->GetLevel());
+        }
+    }
+    else {
+        if (ctxtLevel < expectedLevel) {
+            double scf2  = ctxtDepleted->GetScalingFactor();
+            double scf1  = cryptoParams->GetScalingFactorRealBig(ctxtDepleted->GetLevel() - compositeDegree +
+                                                                 ctxtDepleted->GetNoiseScaleDeg() - 1);
+            double scf   = cryptoParams->GetScalingFactorReal(expectedLevel);
+            ctxtDepleted = cc->EvalMult(ctxtDepleted, scf1 / scf2 / scf);
+            if (ctxtDepleted->GetLevel() + compositeDegree * (ctxtDepleted->GetNoiseScaleDeg() - 1) < expectedLevel) {
+                cc->GetScheme()->LevelReduceInternalInPlace(
+                    ctxtDepleted, expectedLevel - ctxtLevel - compositeDegree * (ctxtDepleted->GetNoiseScaleDeg() - 1));
+            }
+            algo->ModReduceInternalInPlace(ctxtDepleted, compositeDegree * (ctxtDepleted->GetNoiseScaleDeg() - 1));
+            ctxtDepleted->SetScalingFactor(scf);
+        }
+        else {
+            algo->ModReduceInternalInPlace(ctxtDepleted, compositeDegree * (ctxtDepleted->GetNoiseScaleDeg() - 1));
+        }
+    }
+
+    Ciphertext<DCRTPoly> ctxtEnc;
+    //------------------------------------------------------------------------------
+    // Running SlotToCoeff
+    //------------------------------------------------------------------------------
+
+    // Linear transform for decoding
+    ctxtDepleted =
+        (isLTBootstrap) ? EvalLinearTransform(p.m_U0Pre, ctxtDepleted) : EvalSlotsToCoeffs(p.m_U0PreFFT, ctxtDepleted);
+
+    if (slots != N / 2 && cc->GetCKKSDataType() == REAL) {
+        //------------------------------------------------------------------------------
+        // SPARSELY PACKED CASE
+        //------------------------------------------------------------------------------
+        cc->EvalAddInPlaceNoCheck(ctxtDepleted, cc->EvalRotate(ctxtDepleted, slots));
+    }
+
+#ifdef BOOTSTRAPTIMING
+    timeDecode = TOC(t);
+
+    std::cout << "Decoding time: " << timeDecode / 1000.0 << " s" << std::endl;
+#endif
+
+    //------------------------------------------------------------------------------
+    // RAISING THE MODULUS
+    //------------------------------------------------------------------------------
+
+    // In FLEXIBLEAUTO, raising the ciphertext to a larger number
+    // of towers is a bit more complex, because we need to adjust
+    // it's scaling factor to the one that corresponds to the level
+    // it's being raised to.
+    // Increasing the modulus
+
+    auto raised = ctxtDepleted->Clone();
+    algo->ModReduceInternalInPlace(raised, compositeDegree * (raised->GetNoiseScaleDeg() - 1));
+    uint32_t lvl = cryptoParams->GetScalingTechnique() != FLEXIBLEAUTOEXT ? 0 : 1;
+    AdjustCiphertext(raised, std::pow(2, -static_cast<int32_t>(correction)), lvl);
+
+    if (compositeDegree > 1) {
+        // RNS basis extension from level 0 RNS limbs to the raised RNS basis
+        auto& ctxtDCRTs = raised->GetElements();
+        ExtendCiphertext(ctxtDCRTs, *cc, elementParamsRaisedPtr);
+        raised->SetLevel(L0 - ctxtDCRTs[0].GetNumOfElements());
+    }
+    else {
+        if (cryptoParams->GetSecretKeyDist() == SPARSE_ENCAPSULATED) {
+            auto& evalKeyMap = cc->GetEvalAutomorphismKeyMap(raised->GetKeyTag());
+
+            // transform from a denser secret to a sparser one
+            raised = KeySwitchSparse(raised, evalKeyMap.at(2 * N - 4));
+
+            // Only level 0 ciphertext used here. Other towers ignored to make CKKS bootstrapping faster.
+            auto& ctxtDCRTs = raised->GetElements();
+            for (auto& dcrt : ctxtDCRTs) {
+                dcrt.SetFormat(COEFFICIENT);
+                DCRTPoly tmp(dcrt.GetElementAtIndex(0), elementParamsRaisedPtr);
+                tmp.SetFormat(EVALUATION);
+                dcrt = std::move(tmp);
+            }
+            raised->SetLevel(L0 - ctxtDCRTs[0].GetNumOfElements());
+
+            // go back to a denser secret
+            algo->KeySwitchInPlace(raised, evalKeyMap.at(2 * N - 2));
+        }
+        else {
+            // Only level 0 ciphertext used here. Other towers ignored to make CKKS bootstrapping faster.
+            auto& ctxtDCRTs = raised->GetElements();
+            for (auto& dcrt : ctxtDCRTs) {
+                dcrt.SetFormat(COEFFICIENT);
+                DCRTPoly tmp(dcrt.GetElementAtIndex(0), elementParamsRaisedPtr);
+                tmp.SetFormat(EVALUATION);
+                dcrt = std::move(tmp);
+            }
+            raised->SetLevel(L0 - ctxtDCRTs[0].GetNumOfElements());
+        }
+    }
+
+#ifdef BOOTSTRAPTIMING
+    std::cerr << "\nNumber of levels after mod raise: " << raised->GetElements()[0].GetNumOfElements() - 1 << std::endl;
+#endif
+    double normalization = pre * (1.0 / (k * N));
+    // Scaling adjustment before Coefficient to Slots
+
+    cc->EvalMultInPlace(raised, normalization);
+
+    if (slots != N / 2) {
+        //------------------------------------------------------------------------------
+        // SPARSELY PACKED CASE
+        //------------------------------------------------------------------------------
+        //------------------------------------------------------------------------------
+        // Running PartialSum
+        //------------------------------------------------------------------------------
+
+        const auto limit = N / (2 * slots);
+        for (uint32_t j = 1; j < limit; j <<= 1)
+            cc->EvalAddInPlace(raised, cc->EvalRotate(raised, j * slots));
+    }
+
+#ifdef BOOTSTRAPTIMING
+    TIC(t);
+#endif
+
+    //------------------------------------------------------------------------------
+    // Running CoeffsToSlots
+    //------------------------------------------------------------------------------
+
+    algo->ModReduceInternalInPlace(raised, compositeDegree);
+
+    ctxtEnc =
+        (isLTBootstrap) ? EvalLinearTransform(p.m_U0hatTPre, raised) : EvalCoeffsToSlots(p.m_U0hatTPreFFT, raised);
+
+    auto& evalKeyMap = cc->GetEvalAutomorphismKeyMap(ctxtEnc->GetKeyTag());
+    auto conj        = Conjugate(ctxtEnc, evalKeyMap);
+    Ciphertext<DCRTPoly> ctxtEncI;
+    if (cc->GetCKKSDataType() == COMPLEX) {
+        ctxtEncI = cc->EvalSub(ctxtEnc, conj);
+        algo->MultByMonomialInPlace(ctxtEncI, 3 * N / 2);
+    }
+    cc->EvalAddInPlace(ctxtEnc, conj);
+
+    if (st == FIXEDMANUAL) {
+        while (ctxtEnc->GetNoiseScaleDeg() > 1) {
+            cc->ModReduceInPlace(ctxtEnc);
+            if (cc->GetCKKSDataType() == COMPLEX)
+                cc->ModReduceInPlace(ctxtEncI);
+        }
+    }
+    else {
+        if (ctxtEnc->GetNoiseScaleDeg() == 2) {
+            algo->ModReduceInternalInPlace(ctxtEnc, compositeDegree);
+            if (cc->GetCKKSDataType() == COMPLEX)
+                algo->ModReduceInternalInPlace(ctxtEncI, compositeDegree);
+        }
+    }
+
+#ifdef BOOTSTRAPTIMING
+    timeEncode = TOC(t);
+    std::cerr << "\nEncoding time: " << timeEncode / 1000.0 << " s" << std::endl;
+    // Running Approximate Mod Reduction
+    TIC(t);
+#endif
+
+    //------------------------------------------------------------------------------
+    // Running Approximate Mod Reduction
+    //------------------------------------------------------------------------------
+
+    // Evaluate Chebyshev series for the sine wave
+    //TODO ctxtEnc = algo->EvalChebyshevSeries(ctxtEnc, coefficients, coeffLowerBound, coeffUpperBound);
+
+    // AA: Note that for sparse complex, we currently evaluate the polynomial over two ciphertexts.
+    // This can be optimized to a single ciphertext (without additional consumed levels) if the last
+    // multiplication of the EvalChebyshevSeries separates the real and imaginary parts and is
+    // combined with a multiplicative masking.
+    if (cc->GetCKKSDataType() == COMPLEX)
+        ctxtEncI = algo->EvalChebyshevSeries(ctxtEncI, coefficients, coeffLowerBound, coeffUpperBound);
+
+    // Double-angle iterations
+    if (st != FIXEDMANUAL) {
+        algo->ModReduceInternalInPlace(ctxtEnc, compositeDegree * (ctxtEnc->GetNoiseScaleDeg() - 1));
+        if (cc->GetCKKSDataType() == COMPLEX)
+            algo->ModReduceInternalInPlace(ctxtEncI, compositeDegree);
+    }
+    uint32_t numIter = (cryptoParams->GetSecretKeyDist() == UNIFORM_TERNARY) ? R_UNIFORM : R_SPARSE;
+    //TODO ApplyDoubleAngleIterations(ctxtEnc, numIter);
+
+
+    if (cc->GetCKKSDataType() == COMPLEX) {
+        ApplyDoubleAngleIterations(ctxtEncI, numIter);
+        algo->MultByMonomialInPlace(ctxtEncI, N / 2);
+        cc->EvalAddInPlaceNoCheck(ctxtEnc, ctxtEncI);
+    }
+
+    // TODO: YSP Can be extended to FLEXIBLE* scaling techniques as well as the closeness of 2^p to moduli is no longer needed
+    if (st != COMPOSITESCALINGAUTO && st != COMPOSITESCALINGMANUAL) {
+        // scale the message back up after Chebyshev interpolation
+        //std::cout << "scalar (è 4?): " << scalar << std::endl;   //it was 4
+        algo->MultByIntegerInPlace(ctxtEnc, scalar);
+    }
+
+#ifdef BOOTSTRAPTIMING
+    timeModReduce = TOC(t);
+    std::cerr << "Approximate modular reduction time: " << timeModReduce / 1000.0 << " s" << std::endl;
+    // Running SlotToCoeff
+    TIC(t);
+#endif
+
+#if NATIVEINT != 128
+    // 64-bit only: scale back the message to its original scale.
+    uint64_t corFactor = static_cast<uint64_t>(1) << std::llround(correction);
+    //std::cout << "corFactor (è 1024?): " << corFactor << std::endl;
+    algo->MultByIntegerInPlace(ctxtEnc, corFactor);
+#endif
+
+    // If we start with more towers, than we obtain from bootstrapping, return the original ciphertext.
+    if (ctxtEnc->GetElements()[0].GetNumOfElements() <= initSizeQ)
+        return ciphertext->Clone();
+
+    //return ctxtEnc;
+
+    /*
+     * Instead of returning the ciphertext, we apply the custom cos-like polynomial to correct the error
+     */
+
+
+    /*
+     * Working (leave corFactor and scalar)
+    std::vector<double> coscoeffs = {-0.6084843552881877, -6.344131569286608e-17, -0.9708678652630182, -2.8548592061789737e-16, 0.30284915526269945, -3.013462495411139e-16, -0.029091933965010686, 0.0, 0.0013922439911705814, 5.075305255429287e-16, -4.0189943581379695e-05, -5.709718412357947e-16, 7.781631905433096e-07, -4.2426379869604194e-16};
+
+    ctxtEnc = ciphertext->GetCryptoContext()->EvalChebyshevSeriesPS(ciphertext->GetCryptoContext()->EvalMult(ctxtEnc, 1.0/4096), coscoeffs, -1, 1);
+
+    for (int i = 0; i < 5; i++) {
+        auto squared = ciphertext->GetCryptoContext()->EvalSquare(ctxtEnc);
+        ctxtEnc = ciphertext->GetCryptoContext()->EvalAdd(ciphertext->GetCryptoContext()->EvalAdd(squared, squared), -1);
+    }
+    ctxtEnc = ciphertext->GetCryptoContext()->EvalMult(ciphertext->GetCryptoContext()->EvalSub(1.0, ctxtEnc), 0.5);
+    */
+
+
+
+
+    /*
+     * va
+
+        std::vector<double> coscoeffs = {
+            1.3042421776440938,      1.586032892321652e-17,  0.4854339326315091,    2.8548592061789737e-16,
+            -0.15142457763134987,    4.440892098500626e-16,  0.014545966982505066,  0.0,
+            -0.000696121995585251,   -5.868321701590113e-16, 2.009497179036471e-05, 6.661338147750939e-16,
+            -3.8908159533113107e-07, 3.9056059973420685e-16};
+
+        ctxtEnc = ciphertext->GetCryptoContext()->EvalChebyshevSeriesPS(
+            ciphertext->GetCryptoContext()->EvalMult(ctxtEnc, 1.0 / 4096.0), coscoeffs, -1, 1);
+
+        for (int i = 0; i < 5; i++) {
+            auto term1 = algo->MultByInteger(ctxtEnc, 4);
+            auto term2 = ciphertext->GetCryptoContext()->EvalMult(term1, ctxtEnc);
+            ctxtEnc    = ciphertext->GetCryptoContext()->EvalSub(term1, term2);
+        }
+    }*/
+
+
+
+    std::vector<double> coscoeffs = {0.8424926075178614,
+                                     0,
+                                     -0.1821017356423849,
+                                     0,
+                                     -0.2282086200252085,
+                                     0,
+                                     -0.18944158983822126,
+                                     0,
+                                     0.0663739366152565,
+                                     0,
+                                     0.2742280687085467,
+                                     0,
+                                     -0.23581858607763376,
+                                     0,
+                                     0.0932423161042029,
+                                     0,
+                                     -0.02306167377675832,
+                                     0,
+                                     0.004018391392239563,
+                                     0,
+                                     -0.0005268221419324767,
+                                     0,
+                                     5.423630683107579e-05,
+                                     0,
+                                     -4.520101975986046e-06,
+                                     0,
+                                     3.111541594155717e-07};
+
+
+    ctxtEnc = ciphertext->GetCryptoContext()->EvalChebyshevSeriesPS(ctxtEnc, coscoeffs, -1, 1);
+
+
+
+    //The Chebyshev poly is cos with period [-4pi, 4pi], so two iterations bring it to [-16pi, 16pi]
+    //that is compatible with K=16 of sparse encapsulated secret
+    for (int i = 0; i < 2; i++) {
+        auto term1 = algo->MultByInteger(ctxtEnc, 4);
+        auto term2 = ciphertext->GetCryptoContext()->EvalMult(term1, ctxtEnc);
+        ctxtEnc = ciphertext->GetCryptoContext()->EvalSub(term1, term2);
+    }
+
+
+    return ctxtEnc;
+
+
+
+
+
+}
+
+
 void FHECKKSRNS::EvalFEFuncBootstrapSetup(const CryptoContextImpl<DCRTPoly>& cc,
                                           const std::vector<uint32_t>& levelBudget, const std::vector<uint32_t>& dim1,
                                           uint32_t numSlots) {

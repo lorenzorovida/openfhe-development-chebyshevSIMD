@@ -1556,6 +1556,8 @@ class SchemeBase {
                                               uint32_t precision = 0) const {
         VerifyFHEEnabled(__func__);
         return m_FHE->EvalBootstrapStCFirstBits(ciphertext, numIterations, precision);
+        }
+
     void EvalFEFuncBootstrapSetup(const CryptoContextImpl<Element>& cc,
                                   const std::vector<uint32_t>& levelBudget = {5, 4},
                                   const std::vector<uint32_t>& dim1 = {0, 0}, uint32_t slots = 0) {
@@ -1982,7 +1984,7 @@ class SchemeBase {
         return out;
     }
 
-    std::shared_ptr<FHEBase<Element>> m_FHE;
+
 
 protected:
     std::shared_ptr<ParameterGenerationBase<Element>> m_ParamsGen;
@@ -1998,6 +2000,7 @@ protected:
     std::shared_ptr<AdvancedSHEBase<Element>> m_AdvancedSHE;
     /** threshold key generation and decryption; set by Enable(MULTIPARTY) */
     std::shared_ptr<MultipartyBase<Element>> m_Multiparty;
+    std::shared_ptr<FHEBase<Element>> m_FHE;
     std::shared_ptr<FHEBase<Element>> m_SchemeSwitch;
 
     /**

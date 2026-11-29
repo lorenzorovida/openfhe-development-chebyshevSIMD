@@ -3084,16 +3084,6 @@ class CryptoContextImpl : public Serializable {
     * @param degree      Degree of the Chebyshev approximation.
     * @return Ciphertext after function evaluation.
     */
-     * @brief Evaluates a smooth function on a ciphertext using Chebyshev polynomial approximation over [a, b].
-     *        Supported only in CKKS.
-     *
-     * @param func        Function to approximate.
-     * @param ciphertext  Input ciphertext.
-     * @param a           Lower bound of argument for which the coefficients were found.
-     * @param b           Upper bound of argument for which the coefficients were found.
-     * @param degree      Degree of the Chebyshev approximation.
-     * @return Ciphertext after function evaluation.
-     */
     Ciphertext<Element> EvalChebyshevFunction(std::function<double(double)> func, ConstCiphertext<Element>& ciphertext,
                                               double a, double b, uint32_t degree) const;
 
