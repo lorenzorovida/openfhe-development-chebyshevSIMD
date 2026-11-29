@@ -29,14 +29,12 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //==================================================================================
 #define _USE_MATH_DEFINES
-#include <complex>
-#include <cstdint>
-#include <random>
-#include <vector>
+#include "math/distributiongenerator.h"
+#include "math/dftransform.h"
 
 #include "benchmark/benchmark.h"
-#include "math/dftransform.h"
-#include "math/distributiongenerator.h"
+
+#include <random>
 
 using namespace lbcrypto;
 
@@ -44,7 +42,7 @@ using namespace lbcrypto;
  * GenerateRandNumberVector generates a vector of real values in the range (-1,1)
  * @param vecSize is number of elements in the returned vector
  * @return generated vector
- */
+*/
 std::vector<std::complex<double>> GenerateRandNumberVector(size_t vecSize) {
     std::vector<std::complex<double>> result(vecSize);
 
@@ -58,7 +56,7 @@ std::vector<std::complex<double>> GenerateRandNumberVector(size_t vecSize) {
 
 //=====================================================================================================================
 void FFTSpecial_RingDim4096(benchmark::State& state) {
-    const uint32_t ringDim = 4096;
+    const uint32_t ringDim                 = 4096;
     std::vector<std::complex<double>> vals = GenerateRandNumberVector(ringDim / 4);
     DiscreteFourierTransform::Initialize(ringDim * 2, ringDim / 2);
 
@@ -69,7 +67,7 @@ void FFTSpecial_RingDim4096(benchmark::State& state) {
 BENCHMARK(FFTSpecial_RingDim4096)->Unit(benchmark::kMicrosecond);
 //=====================================================================================================================
 void FFTSpecialInv_RingDim4096(benchmark::State& state) {
-    const uint32_t ringDim = 4096;
+    const uint32_t ringDim                 = 4096;
     std::vector<std::complex<double>> vals = GenerateRandNumberVector(ringDim / 4);
     DiscreteFourierTransform::Initialize(ringDim * 2, ringDim / 2);
 
@@ -80,7 +78,7 @@ void FFTSpecialInv_RingDim4096(benchmark::State& state) {
 BENCHMARK(FFTSpecialInv_RingDim4096)->Unit(benchmark::kMicrosecond);
 //=====================================================================================================================
 void FFTSpecial_RingDim16384(benchmark::State& state) {
-    const uint32_t ringDim = 16384;
+    const uint32_t ringDim                 = 16384;
     std::vector<std::complex<double>> vals = GenerateRandNumberVector(ringDim / 4);
     DiscreteFourierTransform::Initialize(ringDim * 2, ringDim / 2);
 
@@ -91,7 +89,7 @@ void FFTSpecial_RingDim16384(benchmark::State& state) {
 BENCHMARK(FFTSpecial_RingDim16384)->Unit(benchmark::kMicrosecond);
 //=====================================================================================================================
 void FFTSpecialInv_RingDim16384(benchmark::State& state) {
-    const uint32_t ringDim = 16384;
+    const uint32_t ringDim                 = 16384;
     std::vector<std::complex<double>> vals = GenerateRandNumberVector(ringDim / 4);
     DiscreteFourierTransform::Initialize(ringDim * 2, ringDim / 2);
 
@@ -102,7 +100,7 @@ void FFTSpecialInv_RingDim16384(benchmark::State& state) {
 BENCHMARK(FFTSpecialInv_RingDim16384)->Unit(benchmark::kMicrosecond);
 //=====================================================================================================================
 void FFTSpecial_RingDim65536(benchmark::State& state) {
-    const uint32_t ringDim = 65536;
+    const uint32_t ringDim                 = 65536;
     std::vector<std::complex<double>> vals = GenerateRandNumberVector(ringDim / 4);
     DiscreteFourierTransform::Initialize(ringDim * 2, ringDim / 2);
 
@@ -113,7 +111,7 @@ void FFTSpecial_RingDim65536(benchmark::State& state) {
 BENCHMARK(FFTSpecial_RingDim65536)->Unit(benchmark::kMicrosecond);
 //=====================================================================================================================
 void FFTSpecialInv_RingDim65536(benchmark::State& state) {
-    const uint32_t ringDim = 65536;
+    const uint32_t ringDim                 = 65536;
     std::vector<std::complex<double>> vals = GenerateRandNumberVector(ringDim / 4);
     DiscreteFourierTransform::Initialize(ringDim * 2, ringDim / 2);
 

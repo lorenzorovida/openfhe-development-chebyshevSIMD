@@ -29,16 +29,16 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //==================================================================================
 
-#ifndef SRC_PKE_INCLUDE_SCHEMERNS_RNS_PARAMETERGENERATION_H_
-#define SRC_PKE_INCLUDE_SCHEMERNS_RNS_PARAMETERGENERATION_H_
-
-#include <cstdint>
-#include <memory>
-#include <string>
+#ifndef LBCRYPTO_CRYPTO_RNS_PARAMETERGENERATION_H
+#define LBCRYPTO_CRYPTO_RNS_PARAMETERGENERATION_H
 
 #include "lattice/lat-hal.h"
+
 #include "schemebase/base-parametergeneration.h"
 #include "schemerns/rns-modulus-limits.h"
+
+#include <string>
+#include <memory>
 
 /**
  * @namespace lbcrypto
@@ -48,9 +48,10 @@ namespace lbcrypto {
 
 /**
  * @brief Abstract interface for parameter generation algorithm
+ * @tparam Element a ring element.
  */
 class ParameterGenerationRNS : public ParameterGenerationBase<DCRTPoly> {
-  public:
+public:
     virtual ~ParameterGenerationRNS() = default;
 
     /////////////////////////////////////
@@ -70,4 +71,4 @@ class ParameterGenerationRNS : public ParameterGenerationBase<DCRTPoly> {
 
 }  // namespace lbcrypto
 
-#endif  // SRC_PKE_INCLUDE_SCHEMERNS_RNS_PARAMETERGENERATION_H_
+#endif

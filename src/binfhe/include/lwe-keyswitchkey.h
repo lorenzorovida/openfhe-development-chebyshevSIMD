@@ -29,18 +29,17 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //==================================================================================
 
-#ifndef SRC_BINFHE_INCLUDE_LWE_KEYSWITCHKEY_H_
-#define SRC_BINFHE_INCLUDE_LWE_KEYSWITCHKEY_H_
-
-#include <cstdint>
-#include <memory>
-#include <string>
-#include <utility>
-#include <vector>
+#ifndef _LWE_KEYSWITCHKEY_H_
+#define _LWE_KEYSWITCHKEY_H_
 
 #include "lwe-keyswitchkey-fwd.h"
 #include "math/math-hal.h"
 #include "utils/serializable.h"
+
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace lbcrypto {
 
@@ -48,39 +47,13 @@ namespace lbcrypto {
  * @brief Class that stores the LWE scheme switching key
  */
 class LWESwitchingKeyImpl : public Serializable {
-  public:
+public:
     LWESwitchingKeyImpl() = default;
 
-    /**
-     * Constructs a key-switching key from its components
-     *
-     * Both components are indexed [i][j - 1][k], where i is the position in the source (dimension-N) secret
-     * key skN, j in [1, baseKS) is the value of a base-baseKS digit and k is the digit position. The pair
-     * (keyA[i][j - 1][k], keyB[i][j - 1][k]) is an LWE encryption of skN[i] * j * baseKS^k under the target
-     * (dimension-n) secret key s modulo qKS, i.e. keyB = <keyA, s> + e + skN[i] * j * baseKS^k. For digit
-     * values j at or above the extent of the top digit position the innermost vectors have one entry fewer,
-     * since that position is never read during key switching.
-     *
-     * @param keyA the vectors "a" of the key-switching LWE encryptions
-     * @param keyB the integers "b" of the key-switching LWE encryptions
-     */
     LWESwitchingKeyImpl(const std::vector<std::vector<std::vector<NativeVector>>>& keyA,
                         const std::vector<std::vector<std::vector<NativeInteger>>>& keyB)
         : m_keyA(keyA), m_keyB(keyB) {}
 
-    /**
-     * Constructs a key-switching key from its components, moving them
-     *
-     * Both components are indexed [i][j - 1][k], where i is the position in the source (dimension-N) secret
-     * key skN, j in [1, baseKS) is the value of a base-baseKS digit and k is the digit position. The pair
-     * (keyA[i][j - 1][k], keyB[i][j - 1][k]) is an LWE encryption of skN[i] * j * baseKS^k under the target
-     * (dimension-n) secret key s modulo qKS, i.e. keyB = <keyA, s> + e + skN[i] * j * baseKS^k. For digit
-     * values j at or above the extent of the top digit position the innermost vectors have one entry fewer,
-     * since that position is never read during key switching.
-     *
-     * @param keyA the vectors "a" of the key-switching LWE encryptions
-     * @param keyB the integers "b" of the key-switching LWE encryptions
-     */
     LWESwitchingKeyImpl(std::vector<std::vector<std::vector<NativeVector>>>&& keyA,
                         std::vector<std::vector<std::vector<NativeInteger>>>&& keyB) noexcept
         : m_keyA(std::move(keyA)), m_keyB(std::move(keyB)) {}
@@ -126,18 +99,10 @@ class LWESwitchingKeyImpl : public Serializable {
         m_keyB = std::move(keyB);
     }
 
-    /**
-     * @param other the key-switching key to compare with
-     * @return true if both keys have the same "a" vectors and "b" integers
-     */
     bool operator==(const LWESwitchingKeyImpl& other) const {
         return (m_keyA == other.m_keyA && m_keyB == other.m_keyB);
     }
 
-    /**
-     * @param other the key-switching key to compare with
-     * @return true if the keys differ
-     */
     bool operator!=(const LWESwitchingKeyImpl& other) const {
         return !(*this == other);
     }
@@ -159,18 +124,18 @@ class LWESwitchingKeyImpl : public Serializable {
     }
 
     std::string SerializedObjectName() const override {
-        return "LWESwitchingKey";
+        return "LWEPrivateKey";
     }
 
     static uint32_t SerializedVersion() {
         return 1;
     }
 
-  private:
-    std::vector<std::vector<std::vector<NativeVector>>> m_keyA;   ///< vectors "a", indexed [i][j - 1][k]
-    std::vector<std::vector<std::vector<NativeInteger>>> m_keyB;  ///< integers "b", indexed [i][j - 1][k]
+private:
+    std::vector<std::vector<std::vector<NativeVector>>> m_keyA;
+    std::vector<std::vector<std::vector<NativeInteger>>> m_keyB;
 };
 
 }  // namespace lbcrypto
 
-#endif  // SRC_BINFHE_INCLUDE_LWE_KEYSWITCHKEY_H_
+#endif

@@ -33,51 +33,33 @@
   This code provides generation of a uniform distribution of binary values (modulus 2)
  */
 
-#ifndef SRC_CORE_INCLUDE_MATH_TERNARYUNIFORMGENERATOR_IMPL_H_
-#define SRC_CORE_INCLUDE_MATH_TERNARYUNIFORMGENERATOR_IMPL_H_
+#ifndef LBCRYPTO_INC_MATH_TERNARYUNIFORMGENERATOR_IMPL_H_
+#define LBCRYPTO_INC_MATH_TERNARYUNIFORMGENERATOR_IMPL_H_
 
-#include <cstdint>
+#include "math/binaryuniformgenerator.h"
+#include "math/ternaryuniformgenerator.h"
+
+#include "utils/inttypes.h"
+
 #include <memory>
 #include <random>
 #include <vector>
 
-#include "math/binaryuniformgenerator.h"
-#include "math/ternaryuniformgenerator.h"
-#include "utils/inttypes.h"
-
 namespace lbcrypto {
 
 template <typename VecType>
-typename VecType::Integer TernaryUniformGeneratorImpl<VecType>::GenerateInteger(
-        const typename VecType::Integer& modulus) const {
-    Draws draw(PseudoRandomNumberGenerator::GetPRNG());
-    const uint32_t s{draw()};
-    if constexpr (NATIVE_VECTOR) {
-        using NInt = typename VecType::Integer::Integer;
-        return typename VecType::Integer(MaskedResidue<NInt>(s, modulus.template ConvertToInt<NInt>()));
-    } else {
-        return (s == 0) ? modulus - typename VecType::Integer(1) : typename VecType::Integer(s - 1);
-    }
-}
+std::uniform_int_distribution<int32_t> TernaryUniformGeneratorImpl<VecType>::m_distribution =
+    std::uniform_int_distribution<int32_t>(-1, 1);
 
 template <typename VecType>
 VecType TernaryUniformGeneratorImpl<VecType>::GenerateVector(uint32_t size, const typename VecType::Integer& modulus,
                                                              uint32_t h) const {
     if (h == 0) {
         // regular ternary distribution
-        VecType v(size, modulus);
-        Draws draw(PseudoRandomNumberGenerator::GetPRNG());
-        if constexpr (NATIVE_VECTOR) {
-            using NInt = typename VecType::Integer::Integer;
-            const NInt modv{modulus.template ConvertToInt<NInt>()};
-            for (uint32_t i = 0; i < size; ++i)
-                v[i] = typename VecType::Integer(MaskedResidue<NInt>(draw(), modv));
-        } else {
-            const typename VecType::Integer minusOne{modulus - typename VecType::Integer(1)};
-            for (uint32_t i = 0; i < size; ++i) {
-                const uint32_t s{draw()};
-                v[i] = (s == 0) ? minusOne : typename VecType::Integer(s - 1);
-            }
+        VecType v(size, modulus, modulus - typename VecType::Integer(1));
+        for (uint32_t i = 0; i < size; ++i) {
+            if (auto rn = m_distribution(PseudoRandomNumberGenerator::GetPRNG()); rn >= 0)
+                v[i] = typename VecType::Integer(rn);
         }
         return v;
     }
@@ -88,12 +70,11 @@ VecType TernaryUniformGeneratorImpl<VecType>::GenerateVector(uint32_t size, cons
     VecType v(size, modulus);
 
     auto distrHWT = std::uniform_int_distribution<int32_t>(0, size - 1);
-    auto& prng = PseudoRandomNumberGenerator::GetPRNG();
     BinaryUniformGeneratorImpl<VecType> bug;
     uint32_t counterPlus = 0;
 
-    // makes sure the +1's and -1's are roughly evenly distributed: counterPlus within one of h / 2
-    do {
+    // makes sure the +1's and -1's are roughly evenly distributed
+    while ((counterPlus < h / 2 - 1) || (counterPlus > h / 2 + 1)) {
         // initializes all values
         counterPlus = 0;
         for (uint32_t k = 0; k < size; ++k)
@@ -102,18 +83,19 @@ VecType TernaryUniformGeneratorImpl<VecType>::GenerateVector(uint32_t size, cons
         uint32_t i = 0;
         while (i < h) {
             // random index in the vector
-            auto randomIndex = distrHWT(prng);
+            auto randomIndex = distrHWT(PseudoRandomNumberGenerator::GetPRNG());
             if (v[randomIndex] == typename VecType::Integer(0)) {
                 if (bug.GenerateInteger() == typename VecType::Integer(0)) {
                     v[randomIndex] = modulus - typename VecType::Integer(1);
-                } else {
+                }
+                else {
                     v[randomIndex] = typename VecType::Integer(1);
                     ++counterPlus;
                 }
                 ++i;
             }
         }
-    } while ((counterPlus + 1 < h / 2) || (counterPlus > h / 2 + 1));
+    }
     return v;
 }
 
@@ -121,9 +103,8 @@ template <typename VecType>
 std::vector<int32_t> TernaryUniformGeneratorImpl<VecType>::GenerateIntVector(uint32_t size, uint32_t h) const {
     if (h == 0) {
         std::vector<int32_t> v(size);
-        Draws draw(PseudoRandomNumberGenerator::GetPRNG());
         for (uint32_t i = 0; i < size; ++i)
-            v[i] = static_cast<int32_t>(draw()) - 1;
+            v[i] = m_distribution(PseudoRandomNumberGenerator::GetPRNG());
         return v;
     }
 
@@ -136,8 +117,8 @@ std::vector<int32_t> TernaryUniformGeneratorImpl<VecType>::GenerateIntVector(uin
     BinaryUniformGeneratorImpl<VecType> bug;
     uint32_t counterPlus = 0;
 
-    // makes sure the +1's and -1's are roughly evenly distributed: counterPlus within one of h / 2
-    do {
+    // makes sure the +1's and -1's are roughly evenly distributed
+    while ((counterPlus < h / 2 - 1) || (counterPlus > h / 2 + 1)) {
         // initializes all values
         counterPlus = 0;
         for (uint32_t k = 0; k < size; ++k)
@@ -150,17 +131,18 @@ std::vector<int32_t> TernaryUniformGeneratorImpl<VecType>::GenerateIntVector(uin
             if (v[randomIndex] == 0) {
                 if (bug.GenerateInteger() == typename VecType::Integer(0)) {
                     v[randomIndex] = -1;
-                } else {
+                }
+                else {
                     v[randomIndex] = 1;
                     ++counterPlus;
                 }
                 ++i;
             }
         }
-    } while ((counterPlus + 1 < h / 2) || (counterPlus > h / 2 + 1));
+    }
     return v;
 }
 
 }  // namespace lbcrypto
 
-#endif  // SRC_CORE_INCLUDE_MATH_TERNARYUNIFORMGENERATOR_IMPL_H_
+#endif

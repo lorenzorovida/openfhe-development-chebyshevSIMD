@@ -35,37 +35,13 @@ BFV implementation. See https://eprint.iacr.org/2021/204 for details.
 
 #define PROFILE
 
-#include "scheme/bfvrns/bfvrns-pke.h"
-
-#include <cstdint>
-#include <memory>
-#include <utility>
-#include <vector>
-
 #include "cryptocontext.h"
 #include "key/privatekey.h"
 #include "key/publickey.h"
 #include "scheme/bfvrns/bfvrns-cryptoparameters.h"
+#include "scheme/bfvrns/bfvrns-pke.h"
 
 namespace lbcrypto {
-
-namespace {
-
-// Adds the scaled plaintext (coefficient form over Q*r) to the first component and rounds both components from
-// Q*r down to Q, returning them in evaluation form.
-void ScaleQrToQ(std::vector<DCRTPoly>& ba, const DCRTPoly& ptxt, const CryptoParametersBFVRNS& params) {
-    const auto& paramsQ = params.GetElementParams();
-    const auto& rInvModq = params.GetrInvModq();
-    ba[0].SetFormat(Format::COEFFICIENT);
-    ba[0] += ptxt;
-    ba[0].ScaleAndRoundPOverQ(paramsQ, rInvModq);
-    ba[0].SetFormat(Format::EVALUATION);
-    ba[1].SetFormat(Format::COEFFICIENT);
-    ba[1].ScaleAndRoundPOverQ(paramsQ, rInvModq);
-    ba[1].SetFormat(Format::EVALUATION);
-}
-
-}  // namespace
 
 KeyPair<DCRTPoly> PKEBFVRNS::KeyGenInternal(CryptoContext<DCRTPoly> cc, bool makeSparse) const {
     KeyPair<DCRTPoly> keyPair(std::make_shared<PublicKeyImpl<DCRTPoly>>(cc),
@@ -79,7 +55,7 @@ KeyPair<DCRTPoly> PKEBFVRNS::KeyGenInternal(CryptoContext<DCRTPoly> cc, bool mak
     }
     const std::shared_ptr<ParmType> paramsPK = cryptoParams->GetParamsPK();
 
-    const auto ns = cryptoParams->GetNoiseScale();
+    const auto ns      = cryptoParams->GetNoiseScale();
     const DggType& dgg = cryptoParams->GetDiscreteGaussianGenerator();
     DugType dug;
     TugType tug;
@@ -98,7 +74,7 @@ KeyPair<DCRTPoly> PKEBFVRNS::KeyGenInternal(CryptoContext<DCRTPoly> cc, bool mak
             s = DCRTPoly(tug, paramsPK, Format::EVALUATION, 192);
             break;
         default:
-            OPENFHE_THROW("Unknown SecretKeyDist.");
+            break;
     }
 
     // Public Key Generation
@@ -107,18 +83,14 @@ KeyPair<DCRTPoly> PKEBFVRNS::KeyGenInternal(CryptoContext<DCRTPoly> cc, bool mak
     DCRTPoly e(dgg, paramsPK, Format::EVALUATION);
     DCRTPoly b(ns * e - a * s);
 
-    uint32_t sizeQ = elementParams->GetParams().size();
-    uint32_t sizePK = paramsPK->GetParams().size();
+    usint sizeQ  = elementParams->GetParams().size();
+    usint sizePK = paramsPK->GetParams().size();
     if (sizePK > sizeQ) {
         s.DropLastElements(sizePK - sizeQ);
     }
 
     keyPair.secretKey->SetPrivateElement(std::move(s));
-    std::vector<DCRTPoly> pkElems;
-    pkElems.reserve(2);
-    pkElems.push_back(std::move(b));
-    pkElems.push_back(std::move(a));
-    keyPair.publicKey->SetPublicElements(std::move(pkElems));
+    keyPair.publicKey->SetPublicElements(std::vector<DCRTPoly>{std::move(b), std::move(a)});
     keyPair.publicKey->SetKeyTag(keyPair.secretKey->GetKeyTag());
 
     return keyPair;
@@ -130,10 +102,10 @@ Ciphertext<DCRTPoly> PKEBFVRNS::Encrypt(DCRTPoly ptxt, const PrivateKey<DCRTPoly
     const auto cryptoParams = std::dynamic_pointer_cast<CryptoParametersBFVRNS>(privateKey->GetCryptoParameters());
 
     const auto elementParams = cryptoParams->GetElementParams();
-    size_t sizeQ = elementParams->GetParams().size();
+    size_t sizeQ             = elementParams->GetParams().size();
 
     auto encParams = ptxt.GetParams();
-    size_t sizeP = encParams->GetParams().size();
+    size_t sizeP   = encParams->GetParams().size();
 
     // enables encoding of plaintexts using a smaller number of RNS limbs
     size_t level = sizeQ - sizeP;
@@ -144,32 +116,39 @@ Ciphertext<DCRTPoly> PKEBFVRNS::Encrypt(DCRTPoly ptxt, const PrivateKey<DCRTPoly
         ptxt.SetFormat(Format::COEFFICIENT);
         Poly bigPtxt = ptxt.CRTInterpolate();
         DCRTPoly plain(bigPtxt, encParams);
-        ptxt = plain;
+        ptxt     = plain;
         tInvModq = cryptoParams->GettInvModqr();
     }
     ptxt.SetFormat(Format::COEFFICIENT);
 
     std::shared_ptr<std::vector<DCRTPoly>> ba = EncryptZeroCore(privateKey, encParams);
 
-    NativeInteger NegQModt = cryptoParams->GetNegQModt(level);
+    NativeInteger NegQModt       = cryptoParams->GetNegQModt(level);
     NativeInteger NegQModtPrecon = cryptoParams->GetNegQModtPrecon(level);
 
     if (cryptoParams->GetEncryptionTechnique() == EXTENDED) {
-        NegQModt = cryptoParams->GetNegQrModt();
+        NegQModt       = cryptoParams->GetNegQrModt();
         NegQModtPrecon = cryptoParams->GetNegQrModtPrecon();
     }
 
     const NativeInteger t = cryptoParams->GetPlaintextModulus();
 
     ptxt.TimesQovert(encParams, tInvModq, t, NegQModt, NegQModtPrecon);
+    ptxt.SetFormat(Format::EVALUATION);
+    (*ba)[0] += ptxt;
+
+    (*ba)[0].SetFormat(Format::COEFFICIENT);
+    (*ba)[1].SetFormat(Format::COEFFICIENT);
+
     if (cryptoParams->GetEncryptionTechnique() == EXTENDED) {
-        ScaleQrToQ(*ba, ptxt, *cryptoParams);
-    } else {
-        ptxt.SetFormat(Format::EVALUATION);
-        (*ba)[0] += ptxt;
+        (*ba)[0].ScaleAndRoundPOverQ(elementParams, cryptoParams->GetrInvModq());
+        (*ba)[1].ScaleAndRoundPOverQ(elementParams, cryptoParams->GetrInvModq());
     }
 
-    ciphertext->SetElements(std::move(*ba));
+    (*ba)[0].SetFormat(Format::EVALUATION);
+    (*ba)[1].SetFormat(Format::EVALUATION);
+
+    ciphertext->SetElements({std::move((*ba)[0]), std::move((*ba)[1])});
     ciphertext->SetNoiseScaleDeg(1);
 
     return ciphertext;
@@ -181,10 +160,10 @@ Ciphertext<DCRTPoly> PKEBFVRNS::Encrypt(DCRTPoly ptxt, const PublicKey<DCRTPoly>
     const auto cryptoParams = std::dynamic_pointer_cast<CryptoParametersBFVRNS>(publicKey->GetCryptoParameters());
 
     const auto elementParams = cryptoParams->GetElementParams();
-    size_t sizeQ = elementParams->GetParams().size();
+    size_t sizeQ             = elementParams->GetParams().size();
 
     auto encParams = ptxt.GetParams();
-    size_t sizeP = encParams->GetParams().size();
+    size_t sizeP   = encParams->GetParams().size();
 
     // enables encoding of plaintexts using a smaller number of RNS limbs
     size_t level = sizeQ - sizeP;
@@ -195,32 +174,39 @@ Ciphertext<DCRTPoly> PKEBFVRNS::Encrypt(DCRTPoly ptxt, const PublicKey<DCRTPoly>
         ptxt.SetFormat(Format::COEFFICIENT);
         Poly bigPtxt = ptxt.CRTInterpolate();
         DCRTPoly plain(bigPtxt, encParams);
-        ptxt = plain;
+        ptxt     = plain;
         tInvModq = cryptoParams->GettInvModqr();
     }
     ptxt.SetFormat(Format::COEFFICIENT);
 
     std::shared_ptr<std::vector<DCRTPoly>> ba = EncryptZeroCore(publicKey, encParams);
 
-    NativeInteger NegQModt = cryptoParams->GetNegQModt(level);
+    NativeInteger NegQModt       = cryptoParams->GetNegQModt(level);
     NativeInteger NegQModtPrecon = cryptoParams->GetNegQModtPrecon(level);
 
     if (cryptoParams->GetEncryptionTechnique() == EXTENDED) {
-        NegQModt = cryptoParams->GetNegQrModt();
+        NegQModt       = cryptoParams->GetNegQrModt();
         NegQModtPrecon = cryptoParams->GetNegQrModtPrecon();
     }
 
     const NativeInteger t = cryptoParams->GetPlaintextModulus();
 
     ptxt.TimesQovert(encParams, tInvModq, t, NegQModt, NegQModtPrecon);
+    ptxt.SetFormat(Format::EVALUATION);
+    (*ba)[0] += ptxt;
+
+    (*ba)[0].SetFormat(Format::COEFFICIENT);
+    (*ba)[1].SetFormat(Format::COEFFICIENT);
+
     if (cryptoParams->GetEncryptionTechnique() == EXTENDED) {
-        ScaleQrToQ(*ba, ptxt, *cryptoParams);
-    } else {
-        ptxt.SetFormat(Format::EVALUATION);
-        (*ba)[0] += ptxt;
+        (*ba)[0].ScaleAndRoundPOverQ(elementParams, cryptoParams->GetrInvModq());
+        (*ba)[1].ScaleAndRoundPOverQ(elementParams, cryptoParams->GetrInvModq());
     }
 
-    ciphertext->SetElements(std::move(*ba));
+    (*ba)[0].SetFormat(Format::EVALUATION);
+    (*ba)[1].SetFormat(Format::EVALUATION);
+
+    ciphertext->SetElements({std::move((*ba)[0]), std::move((*ba)[1])});
     ciphertext->SetNoiseScaleDeg(1);
 
     return ciphertext;
@@ -231,12 +217,12 @@ DecryptResult PKEBFVRNS::Decrypt(ConstCiphertext<DCRTPoly> ciphertext, const Pri
     const auto cryptoParams = std::dynamic_pointer_cast<CryptoParametersBFVRNS>(privateKey->GetCryptoParameters());
 
     const std::vector<DCRTPoly>& cv = ciphertext->GetElements();
-    DCRTPoly b = DecryptCore(cv, privateKey);
+    DCRTPoly b                      = DecryptCore(cv, privateKey);
 
     size_t sizeQl = b.GetNumOfElements();
 
     const auto elementParams = cryptoParams->GetElementParams();
-    size_t sizeQ = elementParams->GetParams().size();
+    size_t sizeQ             = elementParams->GetParams().size();
 
     // use RNS procedures only if the number of RNS limbs is the same as for fresh ciphertexts
     if (sizeQl == sizeQ) {
@@ -244,29 +230,34 @@ DecryptResult PKEBFVRNS::Decrypt(ConstCiphertext<DCRTPoly> ciphertext, const Pri
         if (cryptoParams->GetMultiplicationTechnique() == HPS ||
             cryptoParams->GetMultiplicationTechnique() == HPSPOVERQ ||
             cryptoParams->GetMultiplicationTechnique() == HPSPOVERQLEVELED) {
-            *plaintext = b.ScaleAndRound(
-                    cryptoParams->GetPlaintextModulus(), cryptoParams->GettQHatInvModqDivqModt(),
-                    cryptoParams->GettQHatInvModqDivqModtPrecon(), cryptoParams->GettQHatInvModqBDivqModt(),
-                    cryptoParams->GettQHatInvModqBDivqModtPrecon(), cryptoParams->GettQHatInvModqDivqFrac(),
-                    cryptoParams->GettQHatInvModqBDivqFrac());
-        } else {
-            *plaintext = b.ScaleAndRound(
-                    cryptoParams->GetModuliQ(), cryptoParams->GetPlaintextModulus(), cryptoParams->Gettgamma(),
-                    cryptoParams->GettgammaQHatInvModq(), cryptoParams->GettgammaQHatInvModqPrecon(),
-                    cryptoParams->GetNegInvqModtgamma(), cryptoParams->GetNegInvqModtgammaPrecon());
+            *plaintext =
+                b.ScaleAndRound(cryptoParams->GetPlaintextModulus(), cryptoParams->GettQHatInvModqDivqModt(),
+                                cryptoParams->GettQHatInvModqDivqModtPrecon(), cryptoParams->GettQHatInvModqBDivqModt(),
+                                cryptoParams->GettQHatInvModqBDivqModtPrecon(), cryptoParams->GettQHatInvModqDivqFrac(),
+                                cryptoParams->GettQHatInvModqBDivqFrac());
         }
-    } else {
+        else {
+            *plaintext = b.ScaleAndRound(
+                cryptoParams->GetModuliQ(), cryptoParams->GetPlaintextModulus(), cryptoParams->Gettgamma(),
+                cryptoParams->GettgammaQHatInvModq(), cryptoParams->GettgammaQHatInvModqPrecon(),
+                cryptoParams->GetNegInvqModtgamma(), cryptoParams->GetNegInvqModtgammaPrecon());
+        }
+    }
+    else {
         // for the case when compress was called, we automatically reduce the polynomial to 1 RNS limb
         size_t diffQl = sizeQ - sizeQl;
         size_t levels = sizeQl - 1;
-        b.DropLastElementsAndScale(cryptoParams->GetqlInvModq(), diffQl, levels);
+        for (size_t l = 0; l < levels; ++l) {
+            b.DropLastElementAndScale(cryptoParams->GetQlQlInvModqlDivqlModq(diffQl + l),
+                                      cryptoParams->GetqlInvModq(diffQl + l));
+        }
 
         b.SetFormat(Format::COEFFICIENT);
 
         const NativeInteger t = cryptoParams->GetPlaintextModulus();
-        NativePoly element = b.GetElementAtIndex(0);
+        NativePoly element    = b.GetElementAtIndex(0);
         const NativeInteger q = element.GetModulus();
-        element = element.MultiplyAndRound(t, q);
+        element               = element.MultiplyAndRound(t, q);
 
         // Setting the root of unity to ONE as the calculation is expensive
         // It is assumed that no polynomial multiplications in evaluation

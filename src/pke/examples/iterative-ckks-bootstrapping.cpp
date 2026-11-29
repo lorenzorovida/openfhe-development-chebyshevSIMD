@@ -42,15 +42,10 @@ double the precision of a single bootstrapping.
 
 */
 
-#include <cmath>
-#include <complex>
-#include <cstdint>
-#include <iostream>
-#include <ostream>
-#include <random>
-#include <vector>
-
 #include "openfhe.h"
+
+#include <ostream>
+#include <vector>
 
 using namespace lbcrypto;
 
@@ -93,13 +88,13 @@ void IterativeBootstrapExample() {
 #if NATIVEINT == 128
     // Currently, only FIXEDMANUAL and FIXEDAUTO modes are supported for 128-bit CKKS bootstrapping.
     ScalingTechnique rescaleTech = FIXEDAUTO;
-    uint32_t dcrtBits = 78;
-    uint32_t firstMod = 89;
+    uint32_t dcrtBits            = 78;
+    uint32_t firstMod            = 89;
 #else
     // All modes are supported for 64-bit CKKS bootstrapping.
     ScalingTechnique rescaleTech = FLEXIBLEAUTO;
-    uint32_t dcrtBits = 59;
-    uint32_t firstMod = 60;
+    uint32_t dcrtBits            = 59;
+    uint32_t firstMod            = 60;
 #endif
 
     parameters.SetScalingModSize(dcrtBits);
@@ -111,17 +106,11 @@ void IterativeBootstrapExample() {
     uint32_t numIterations = 2;
 
     std::vector<uint32_t> levelBudget = {3, 3};
-    std::vector<uint32_t> bsgsDim = {0, 0};
+    std::vector<uint32_t> bsgsDim     = {0, 0};
 
-    // Note that the number of levels available after bootstrapping, before the next bootstrapping, will be
-    // levelsAvailableAfterBootstrap - 1 = 9 below, because an additional level is used for scaling the ciphertext
-    // before the modulus raise in the next bootstrapping (in 64-bit CKKS bootstrapping).
-    // Each extra iteration on top of 1 requires an extra level to be consumed.
-    // That level can be avoided in some configurations; see CKKS_BOOTSTRAPPING.md and
-    // simple-ckks-bootstrapping.cpp.
     uint32_t levelsAvailableAfterBootstrap = 10;
-    uint32_t depth = levelsAvailableAfterBootstrap + FHECKKSRNS::GetBootstrapDepth(levelBudget, secretKeyDist) +
-                     (numIterations - 1);
+    uint32_t depth =
+        levelsAvailableAfterBootstrap + FHECKKSRNS::GetBootstrapDepth(levelBudget, secretKeyDist) + (numIterations - 1);
     parameters.SetMultiplicativeDepth(depth);
 
     // Generate crypto context.
@@ -179,7 +168,7 @@ void IterativeBootstrapExample() {
     cryptoContext->Decrypt(keyPair.secretKey, ciphertextAfter, &result);
     result->SetLength(numSlots);
     uint32_t precision =
-            std::floor(CalculateApproximationError(result->GetCKKSPackedValue(), ptxt->GetCKKSPackedValue()));
+        std::floor(CalculateApproximationError(result->GetCKKSPackedValue(), ptxt->GetCKKSPackedValue()));
     std::cout << "Bootstrapping precision after 1 iteration: " << precision << "\n\n";
     // Set precision equal to empirically measured value after many test runs. One could add a buffer to reduce this value as below.
     precision -= 5;
@@ -215,13 +204,13 @@ void IterativeBootstrapStcExample() {
 #if NATIVEINT == 128
     // Currently, only FIXEDMANUAL and FIXEDAUTO modes are supported for 128-bit CKKS bootstrapping.
     ScalingTechnique rescaleTech = FIXEDAUTO;
-    uint32_t dcrtBits = 78;
-    uint32_t firstMod = 89;
+    uint32_t dcrtBits            = 78;
+    uint32_t firstMod            = 89;
 #else
     // All modes are supported for 64-bit CKKS bootstrapping.
     ScalingTechnique rescaleTech = FLEXIBLEAUTO;
-    uint32_t dcrtBits = 59;
-    uint32_t firstMod = 60;
+    uint32_t dcrtBits            = 59;
+    uint32_t firstMod            = 60;
 #endif
 
     parameters.SetScalingModSize(dcrtBits);
@@ -233,14 +222,10 @@ void IterativeBootstrapStcExample() {
     uint32_t numIterations = 2;
 
     std::vector<uint32_t> levelBudget = {3, 3};
-    std::vector<uint32_t> bsgsDim = {0, 0};
+    std::vector<uint32_t> bsgsDim     = {0, 0};
 
-    // Note that the number of levels available after bootstrapping, before the next bootstrapping, will be
-    // levelsAvailableAfterBootstrap - levelBudget[1] = 10 below, because the next bootstrapping performs
-    // SlotsToCoefficients first. Each extra iteration on top of 1 requires an extra level to be consumed.
     uint32_t levelsAvailableAfterBootstrap = 10 + levelBudget[1];
-    uint32_t depth = levelsAvailableAfterBootstrap + FHECKKSRNS::GetBootstrapDepth({levelBudget[0], 0}, secretKeyDist) +
-                     (numIterations - 1);
+    uint32_t depth = levelsAvailableAfterBootstrap + FHECKKSRNS::GetBootstrapDepth(9, levelBudget, secretKeyDist);
     parameters.SetMultiplicativeDepth(depth);
 
     // Generate crypto context.
@@ -284,13 +269,11 @@ void IterativeBootstrapStcExample() {
     // parameters.SetBatchSize(numSlots);
     // Here, we assume all ciphertexts in the cryptoContext will have numSlots slots.
     // We start with a depleted ciphertext that has used up all of its levels.
-    Plaintext ptxt = cryptoContext->MakeCKKSPackedPlaintext(x, 1, depth - levelBudget[1], nullptr, numSlots);
+    Plaintext ptxt = cryptoContext->MakeCKKSPackedPlaintext(x, 1, depth - 1 - levelBudget[1], nullptr, numSlots);
     ptxt->SetLength(numSlots);
     std::cout << "Input: " << ptxt;
 
-    std::cout << "Default correction factor (two-iteration calls lower it to "
-              << FHECKKSRNS::AUTO_ITERATION_CORRECTION_FACTOR
-              << " automatically): " << cryptoContext->GetCKKSBootCorrectionFactor() << "\n";
+    std::cout << "Correction factor used: " << cryptoContext->GetCKKSBootCorrectionFactor() << "\n";
 
     // Encrypt the encoded vectors
     Ciphertext<DCRTPoly> ciph = cryptoContext->Encrypt(keyPair.publicKey, ptxt);
@@ -302,7 +285,7 @@ void IterativeBootstrapStcExample() {
     cryptoContext->Decrypt(keyPair.secretKey, ciphertextAfter, &result);
     result->SetLength(numSlots);
     uint32_t precision =
-            std::floor(CalculateApproximationError(result->GetCKKSPackedValue(), ptxt->GetCKKSPackedValue()));
+        std::floor(CalculateApproximationError(result->GetCKKSPackedValue(), ptxt->GetCKKSPackedValue()));
     std::cout << "Bootstrapping precision after 1 iteration: " << precision << "\n\n";
 
     // Set precision equal to empirically measured value after many test runs. One could add a buffer to reduce this value as below.
@@ -327,15 +310,13 @@ void IterativeBootstrapStcExample() {
               << "\n\n";
 
     //---------------------------------------------------------------------------------------------------------------------
-    // Two-iteration StC-first bootstrapping with a defaulted correction factor lowers it automatically to the
-    // two-iteration optimum (a factor of about 8) for both passes and caps the error scaling at what that factor
-    // carries for messages within the unit range. The inputs here reach 2, which costs the single round at the
-    // lowered factor a few bits, so the capped scaling of the automatic path (demonstrated above) overshoots. A
-    // factor set explicitly, as below, is used unchanged with the caller's own scaling: re-measuring the
-    // single-round precision at the explicit factor and leaving a 6-bit buffer self-calibrates to the message
-    // magnitude and recovers the optimum here.
+    // When using EvalBootstrap for 2 iterations with STC first, it may be beneficial to scale down the default correction
+    // factor to achieve a higher final precision. This behavior is specifically pronounced for sparse packing. As the
+    // number of slots increases, the difference between the default correction factor and the best empirical correction
+    // factor decreases. For full packing at full security for CKKS bootstrapping, this variant of CKKS bootstrapping
+    // has better precision than the ModRaise-first variant without any change to the default correction factor.
 
-    cryptoContext->SetCKKSBootCorrectionFactor(8);
+    cryptoContext->SetCKKSBootCorrectionFactor(cryptoContext->GetCKKSBootCorrectionFactor() - 5);
     std::cout << "Correction factor used: " << cryptoContext->GetCKKSBootCorrectionFactor() << "\n";
 
     ciphertextAfter = cryptoContext->EvalBootstrap(ciph);
@@ -344,9 +325,8 @@ void IterativeBootstrapStcExample() {
     precision = std::floor(CalculateApproximationError(result->GetCKKSPackedValue(), ptxt->GetCKKSPackedValue()));
     std::cout << "Bootstrapping precision after 1 iteration: " << precision << "\n\n";
 
-    // The buffer trades carried precision against headroom for the scaled error; measuring the single-round
-    // precision at the factor actually used makes the scaling safe for any message magnitude.
-    precision -= 6;
+    // Set precision equal to empirically measured value after many test runs. One could add a buffer to reduce this value as below.
+    precision -= 5;
     std::cout << "Precision input to 2nd iteration: " << precision << "\n";
 
     ciphertextTwoIterations = cryptoContext->EvalBootstrap(ciph, numIterations, precision);

@@ -29,12 +29,12 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //==================================================================================
 
-#ifndef SRC_PKE_INCLUDE_SCHEME_CKKSRNS_CKKSRNS_PRE_H_
-#define SRC_PKE_INCLUDE_SCHEME_CKKSRNS_CKKSRNS_PRE_H_
-
-#include <string>
+#ifndef LBCRYPTO_CRYPTO_CKKSRNS_PRE_H
+#define LBCRYPTO_CRYPTO_CKKSRNS_PRE_H
 
 #include "schemerns/rns-pre.h"
+
+#include <string>
 
 /**
  * @namespace lbcrypto
@@ -42,11 +42,8 @@
  */
 namespace lbcrypto {
 
-/**
- * @brief CKKS implementation of the proxy re-encryption capability; the RNS implementation is used unchanged.
- */
 class PRECKKSRNS : public PRERNS {
-  public:
+public:
     virtual ~PRECKKSRNS() = default;
 
     /////////////////////////////////////
@@ -70,4 +67,4 @@ class PRECKKSRNS : public PRERNS {
 
 }  // namespace lbcrypto
 
-#endif  // SRC_PKE_INCLUDE_SCHEME_CKKSRNS_CKKSRNS_PRE_H_
+#endif

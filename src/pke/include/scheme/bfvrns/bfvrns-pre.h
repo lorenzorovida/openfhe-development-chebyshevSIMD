@@ -29,12 +29,12 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //==================================================================================
 
-#ifndef SRC_PKE_INCLUDE_SCHEME_BFVRNS_BFVRNS_PRE_H_
-#define SRC_PKE_INCLUDE_SCHEME_BFVRNS_BFVRNS_PRE_H_
-
-#include <string>
+#ifndef LBCRYPTO_CRYPTO_BFVRNS_PRE_H
+#define LBCRYPTO_CRYPTO_BFVRNS_PRE_H
 
 #include "schemerns/rns-pre.h"
+
+#include <string>
 
 /**
  * @namespace lbcrypto
@@ -42,11 +42,8 @@
  */
 namespace lbcrypto {
 
-/**
- * @brief BFV instantiation of the proxy re-encryption component; it inherits the RNS implementation without changes.
- */
 class PREBFVRNS : public PRERNS {
-  public:
+public:
     virtual ~PREBFVRNS() {}
 
     /////////////////////////////////////
@@ -69,4 +66,4 @@ class PREBFVRNS : public PRERNS {
 };
 }  // namespace lbcrypto
 
-#endif  // SRC_PKE_INCLUDE_SCHEME_BFVRNS_BFVRNS_PRE_H_
+#endif

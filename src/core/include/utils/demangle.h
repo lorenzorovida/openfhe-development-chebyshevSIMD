@@ -28,11 +28,11 @@
 // OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //==================================================================================
-#ifndef SRC_CORE_INCLUDE_UTILS_DEMANGLE_H_
-#define SRC_CORE_INCLUDE_UTILS_DEMANGLE_H_
+#ifndef __DEMANGLE_H__
+#define __DEMANGLE_H__
 
 #include <string>
 
 std::string demangle(const char* name) noexcept;
 
-#endif  // SRC_CORE_INCLUDE_UTILS_DEMANGLE_H_
+#endif  // __DEMANGLE_H__

@@ -29,12 +29,10 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //==================================================================================
 
-#ifndef SRC_PKE_INCLUDE_SCHEME_CKKSRNS_CKKSRNS_SCHEME_H_
-#define SRC_PKE_INCLUDE_SCHEME_CKKSRNS_CKKSRNS_SCHEME_H_
+#ifndef LBCRYPTO_CRYPTO_CKKSRNS_SCHEME_H
+#define LBCRYPTO_CRYPTO_CKKSRNS_SCHEME_H
 
-#include <cstdint>
-#include <memory>
-#include <string>
+#include "schemerns/rns-scheme.h"
 
 #include "scheme/ckksrns/ckksrns-advancedshe.h"
 #include "scheme/ckksrns/ckksrns-cryptoparameters.h"
@@ -45,7 +43,9 @@
 #include "scheme/ckksrns/ckksrns-pke.h"
 #include "scheme/ckksrns/ckksrns-pre.h"
 #include "scheme/ckksrns/ckksrns-schemeswitching.h"
-#include "schemerns/rns-scheme.h"
+
+#include <memory>
+#include <string>
 
 /**
  * @namespace lbcrypto
@@ -53,39 +53,18 @@
  */
 namespace lbcrypto {
 
-/**
- * @brief The CKKS scheme in RNS form: assembles the CKKS parameter generation, PKE, key switching, PRE,
- * leveled SHE, advanced SHE, multiparty, FHE (bootstrapping) and scheme switching capabilities. Capabilities
- * other than parameter generation are instantiated on demand by Enable.
- */
 class SchemeCKKSRNS : public SchemeRNS {
-  public:
-    /**
-     * Constructs the scheme with its parameter generation capability; the other capabilities are created by
-     * Enable.
-     */
+public:
     SchemeCKKSRNS() {
         this->m_ParamsGen = std::make_shared<ParameterGenerationCKKSRNS>();
     }
 
     virtual ~SchemeCKKSRNS() = default;
 
-    /**
-     * Compares two schemes by type: any two SchemeCKKSRNS objects are equal.
-     *
-     * @param sch the scheme to compare to
-     * @return true if sch is a SchemeCKKSRNS
-     */
     bool operator==(const SchemeBase<DCRTPoly>& sch) const override {
         return (typeid(sch) == typeid(SchemeCKKSRNS));
     }
 
-    /**
-     * Enables a feature by instantiating the corresponding CKKS capability object (PKE, KEYSWITCH, PRE,
-     * LEVELEDSHE, ADVANCEDSHE, MULTIPARTY, FHE or SCHEMESWITCH) if it is not enabled yet.
-     *
-     * @param feature the feature to enable
-     */
     void Enable(PKESchemeFeature feature) override;
 
     /////////////////////////////////////
@@ -109,4 +88,4 @@ class SchemeCKKSRNS : public SchemeRNS {
 
 }  // namespace lbcrypto
 
-#endif  // SRC_PKE_INCLUDE_SCHEME_CKKSRNS_CKKSRNS_SCHEME_H_
+#endif

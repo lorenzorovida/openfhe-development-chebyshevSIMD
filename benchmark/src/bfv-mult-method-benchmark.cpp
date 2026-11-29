@@ -36,25 +36,24 @@
 
 #define PROFILE
 #define _USE_MATH_DEFINES
-#include <cstdint>
-#include <fstream>
-#include <iostream>
-#include <iterator>
-#include <limits>
-#include <random>
-#include <vector>
+#include "scheme/bfvrns/gen-cryptocontext-bfvrns.h"
+#include "gen-cryptocontext.h"
+#include "cryptocontext.h"
 
 #include "benchmark/benchmark.h"
-#include "cryptocontext.h"
-#include "gen-cryptocontext.h"
-#include "scheme/bfvrns/gen-cryptocontext-bfvrns.h"
+
+#include <iostream>
+#include <fstream>
+#include <limits>
+#include <iterator>
+#include <random>
 
 using namespace lbcrypto;
 
-constexpr uint32_t RING_DIM = 16384;
-constexpr uint32_t MULT_DEPTH = 7;
-constexpr uint32_t PTM = 2;
-constexpr uint32_t DCRT_BITS = 60;
+constexpr usint RING_DIM             = 16384;
+constexpr usint MULT_DEPTH           = 7;
+constexpr usint PTM                  = 2;
+constexpr usint DCRT_BITS            = 60;
 constexpr KeySwitchTechnique KS_TECH = BV;
 
 static std::vector<MultiplicationTechnique> MULT_METHOD_ARGS = {BEHZ, HPS, HPSPOVERQ, HPSPOVERQLEVELED};

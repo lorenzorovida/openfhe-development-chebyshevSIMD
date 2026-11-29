@@ -29,13 +29,14 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //==================================================================================
 
-#ifndef SRC_PKE_INCLUDE_SCHEMERNS_RNS_FHE_H_
-#define SRC_PKE_INCLUDE_SCHEMERNS_RNS_FHE_H_
-
-#include <string>
+#ifndef LBCRYPTO_CRYPTO_RNS_FHE_H
+#define LBCRYPTO_CRYPTO_RNS_FHE_H
 
 #include "lattice/lat-hal.h"
+
 #include "schemebase/base-fhe.h"
+
+#include <string>
 
 /**
  * @namespace lbcrypto
@@ -45,9 +46,10 @@ namespace lbcrypto {
 
 /**
  * @brief Abstract base class for derived HE algorithms
+ * @tparam Element a ring element.
  */
 class FHERNS : public FHEBase<DCRTPoly> {
-  public:
+public:
     virtual ~FHERNS() = default;
 
     /////////////////////////////////////
@@ -71,4 +73,4 @@ class FHERNS : public FHEBase<DCRTPoly> {
 
 }  // namespace lbcrypto
 
-#endif  // SRC_PKE_INCLUDE_SCHEMERNS_RNS_FHE_H_
+#endif

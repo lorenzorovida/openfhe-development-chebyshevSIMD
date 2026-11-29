@@ -29,12 +29,12 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //==================================================================================
 
-#ifndef SRC_PKE_INCLUDE_SCHEME_BGVRNS_BGVRNS_FHE_H_
-#define SRC_PKE_INCLUDE_SCHEME_BGVRNS_BGVRNS_FHE_H_
-
-#include <string>
+#ifndef LBCRYPTO_CRYPTO_BGVRNS_FHE_H
+#define LBCRYPTO_CRYPTO_BGVRNS_FHE_H
 
 #include "schemerns/rns-fhe.h"
+
+#include <string>
 
 /**
  * @namespace lbcrypto
@@ -42,11 +42,8 @@
  */
 namespace lbcrypto {
 
-/**
- * @brief BGV instantiation of the FHE (bootstrapping) component; it inherits the RNS implementation without changes.
- */
 class FHEBGVRNS : public FHERNS {
-  public:
+public:
     virtual ~FHEBGVRNS() {}
 
     /////////////////////////////////////
@@ -69,4 +66,4 @@ class FHEBGVRNS : public FHERNS {
 };
 }  // namespace lbcrypto
 
-#endif  // SRC_PKE_INCLUDE_SCHEME_BGVRNS_BGVRNS_FHE_H_
+#endif

@@ -29,12 +29,12 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //==================================================================================
 
-#ifndef SRC_PKE_INCLUDE_SCHEME_BGVRNS_BGVRNS_ADVANCEDSHE_H_
-#define SRC_PKE_INCLUDE_SCHEME_BGVRNS_BGVRNS_ADVANCEDSHE_H_
-
-#include <string>
+#ifndef LBCRYPTO_CRYPTO_BGVRNS_ADVANCEDSHE_H
+#define LBCRYPTO_CRYPTO_BGVRNS_ADVANCEDSHE_H
 
 #include "schemerns/rns-advancedshe.h"
+
+#include <string>
 
 /**
  * @namespace lbcrypto
@@ -42,11 +42,8 @@
  */
 namespace lbcrypto {
 
-/**
- * @brief BGV instantiation of the advanced SHE component; it inherits the RNS implementation without changes.
- */
 class AdvancedSHEBGVRNS : public AdvancedSHERNS {
-  public:
+public:
     virtual ~AdvancedSHEBGVRNS() {}
 
     /////////////////////////////////////
@@ -70,4 +67,4 @@ class AdvancedSHEBGVRNS : public AdvancedSHERNS {
 
 }  // namespace lbcrypto
 
-#endif  // SRC_PKE_INCLUDE_SCHEME_BGVRNS_BGVRNS_ADVANCEDSHE_H_
+#endif

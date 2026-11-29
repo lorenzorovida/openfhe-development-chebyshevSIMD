@@ -36,28 +36,27 @@
 
 #define PROFILE
 #define _USE_MATH_DEFINES
-#include <cstdint>
-#include <fstream>
-#include <iostream>
-#include <iterator>
-#include <limits>
-#include <random>
-#include <vector>
-
-#include "benchmark/benchmark.h"
-#include "cryptocontext.h"
-#include "gen-cryptocontext.h"
 #include "scheme/bfvrns/gen-cryptocontext-bfvrns.h"
 #include "scheme/bgvrns/gen-cryptocontext-bgvrns.h"
+#include "gen-cryptocontext.h"
+#include "cryptocontext.h"
+
+#include "benchmark/benchmark.h"
+
+#include <iostream>
+#include <fstream>
+#include <limits>
+#include <iterator>
+#include <random>
 
 using namespace lbcrypto;
 
-uint32_t mult_depth = 3;
+usint mult_depth = 3;
 
 /*
  * Context setup utility methods
  */
-CryptoContext<DCRTPoly> GenerateBFVrnsContext(uint32_t ptm) {
+CryptoContext<DCRTPoly> GenerateBFVrnsContext(usint ptm) {
     CCParams<CryptoContextBFVRNS> parameters;
     parameters.SetPlaintextModulus(ptm);
     parameters.SetMultiplicativeDepth(mult_depth);
@@ -74,7 +73,7 @@ CryptoContext<DCRTPoly> GenerateBFVrnsContext(uint32_t ptm) {
     return cc;
 }
 
-CryptoContext<DCRTPoly> GenerateBGVrnsContext(uint32_t ptm) {
+CryptoContext<DCRTPoly> GenerateBGVrnsContext(usint ptm) {
     CCParams<CryptoContextBGVRNS> parameters;
     parameters.SetMultiplicativeDepth(mult_depth);
     parameters.SetPlaintextModulus(ptm);
@@ -94,7 +93,7 @@ CryptoContext<DCRTPoly> GenerateBGVrnsContext(uint32_t ptm) {
  * BFVrns benchmarks
  */
 void BFVrns_EvalMultManyP2(benchmark::State& state) {
-    uint32_t ptm = 2;
+    usint ptm = 2;
 
     CryptoContext<DCRTPoly> cc = GenerateBFVrnsContext(ptm);
 
@@ -103,7 +102,7 @@ void BFVrns_EvalMultManyP2(benchmark::State& state) {
     cc->EvalMultKeyGen(keyPair.secretKey);
 
     std::vector<int64_t> vectorOfInts = {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-    Plaintext plaintext = cc->MakeCoefPackedPlaintext(vectorOfInts);
+    Plaintext plaintext               = cc->MakeCoefPackedPlaintext(vectorOfInts);
 
     std::vector<Ciphertext<DCRTPoly>> ciphertexts;
     for (int i = 0; i < (1 << mult_depth); i++)
@@ -127,7 +126,7 @@ void BFVrns_EvalMultManyP2(benchmark::State& state) {
 BENCHMARK(BFVrns_EvalMultManyP2)->Unit(benchmark::kMicrosecond)->MinTime(10.0);
 
 void BGVrns_EvalMultManyP2(benchmark::State& state) {
-    uint32_t ptm = 2;
+    usint ptm = 2;
 
     CryptoContext<DCRTPoly> cc = GenerateBGVrnsContext(ptm);
 
@@ -136,7 +135,7 @@ void BGVrns_EvalMultManyP2(benchmark::State& state) {
     cc->EvalMultKeyGen(keyPair.secretKey);
 
     std::vector<int64_t> vectorOfInts = {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-    Plaintext plaintext = cc->MakeCoefPackedPlaintext(vectorOfInts);
+    Plaintext plaintext               = cc->MakeCoefPackedPlaintext(vectorOfInts);
 
     std::vector<Ciphertext<DCRTPoly>> ciphertexts;
     for (int i = 0; i < (1 << mult_depth); i++)
@@ -164,7 +163,7 @@ BENCHMARK(BGVrns_EvalMultManyP2)->Unit(benchmark::kMicrosecond)->MinTime(10.0);
  */
 
 void BFVrns_EvalMultManyP65537(benchmark::State& state) {
-    uint32_t ptm = 65537;
+    usint ptm = 65537;
 
     CryptoContext<DCRTPoly> cc = GenerateBFVrnsContext(ptm);
 
@@ -173,7 +172,7 @@ void BFVrns_EvalMultManyP65537(benchmark::State& state) {
     cc->EvalMultKeyGen(keyPair.secretKey);
 
     std::vector<int64_t> vectorOfInts = {1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1};
-    Plaintext plaintext = cc->MakePackedPlaintext(vectorOfInts);
+    Plaintext plaintext               = cc->MakePackedPlaintext(vectorOfInts);
 
     std::vector<Ciphertext<DCRTPoly>> ciphertexts;
     for (int i = 0; i < (1 << mult_depth); i++)
@@ -197,7 +196,7 @@ void BFVrns_EvalMultManyP65537(benchmark::State& state) {
 BENCHMARK(BFVrns_EvalMultManyP65537)->Unit(benchmark::kMicrosecond)->MinTime(10.0);
 
 void BGVrns_EvalMultManyP65537(benchmark::State& state) {
-    uint32_t ptm = 65537;
+    usint ptm = 65537;
 
     CryptoContext<DCRTPoly> cc = GenerateBGVrnsContext(ptm);
 
@@ -206,7 +205,7 @@ void BGVrns_EvalMultManyP65537(benchmark::State& state) {
     cc->EvalMultKeyGen(keyPair.secretKey);
 
     std::vector<int64_t> vectorOfInts = {1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1};
-    Plaintext plaintext = cc->MakePackedPlaintext(vectorOfInts);
+    Plaintext plaintext               = cc->MakePackedPlaintext(vectorOfInts);
 
     std::vector<Ciphertext<DCRTPoly>> ciphertexts;
     for (int i = 0; i < (1 << mult_depth); i++)

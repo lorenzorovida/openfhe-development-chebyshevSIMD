@@ -29,11 +29,6 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //==================================================================================
 
-#include <cstdint>
-#include <iostream>
-#include <string>
-#include <vector>
-
 #include "cryptocontext.h"
 #include "encoding/encodings.h"
 #include "gen-cryptocontext.h"
@@ -41,10 +36,13 @@
 #include "scheme/bfvrns/gen-cryptocontext-bfvrns.h"
 #include "utils/debug.h"
 
+#include <iostream>
+#include <vector>
+
 using namespace lbcrypto;
 
-class UTBFVRNS_DECRYPT : public ::testing::TestWithParam<std::tuple<uint32_t, uint32_t>> {
-  protected:
+class UTBFVRNS_DECRYPT : public ::testing::TestWithParam<std::tuple<usint, usint>> {
+protected:
     void SetUp() {
         OpenFHEParallelControls.UnitTestStart();
     }
@@ -54,7 +52,7 @@ class UTBFVRNS_DECRYPT : public ::testing::TestWithParam<std::tuple<uint32_t, ui
         OpenFHEParallelControls.UnitTestStop();
     }
 
-  public:
+public:
 };
 
 /**
@@ -65,21 +63,21 @@ class UTBFVRNS_DECRYPT : public ::testing::TestWithParam<std::tuple<uint32_t, ui
  */
 static void checkEquality(const std::vector<int64_t>& a, const std::vector<int64_t>& b, int vectorSize,
                           const std::string& failmsg) {
-    std::vector<uint32_t> allTrue(vectorSize);
-    std::vector<uint32_t> tmp(vectorSize);
+    std::vector<usint> allTrue(vectorSize);
+    std::vector<usint> tmp(vectorSize);
     for (int i = 0; i < vectorSize; i++) {
         allTrue[i] = 1;
-        tmp[i] = (a[i] == b[i]);
+        tmp[i]     = (a[i] == b[i]);
     }
     EXPECT_TRUE(tmp == allTrue) << failmsg;
 }
 
-// static std::vector<uint32_t> ptm_args{2, 65537, 5308417};
-// static std::vector<uint32_t> dcrtbit_args{30, 40, 50, 60};
+// static std::vector<usint> ptm_args{2, 65537, 5308417};
+// static std::vector<usint> dcrtbit_args{30, 40, 50, 60};
 
 TEST_P(UTBFVRNS_DECRYPT, BFVrns_Decrypt) {
-    uint32_t ptm = std::get<0>(GetParam());
-    uint32_t dcrtBits = std::get<1>(GetParam());
+    usint ptm      = std::get<0>(GetParam());
+    usint dcrtBits = std::get<1>(GetParam());
 
     CCParams<CryptoContextBFVRNS> parameters;
     parameters.SetPlaintextModulus(ptm);
@@ -92,12 +90,13 @@ TEST_P(UTBFVRNS_DECRYPT, BFVrns_Decrypt) {
 
     KeyPair<DCRTPoly> kp = cc->KeyGen();
 
-    uint32_t vecsize = 8;
+    usint vecsize = 8;
     std::vector<int64_t> vectorOfInts(8);
-    for (uint32_t i = 0; i < vecsize; ++i) {
+    for (usint i = 0; i < vecsize; ++i) {
         if (ptm == 2) {
             vectorOfInts[i] = rand() % ptm;  // NOLINT
-        } else {
+        }
+        else {
             vectorOfInts[i] = (rand() % ptm) / 2;  // NOLINT
         }
     }
@@ -115,7 +114,8 @@ TEST_P(UTBFVRNS_DECRYPT, BFVrns_Decrypt) {
         auto tmp_a = plaintext->GetCoefPackedValue();
         auto tmp_b = result->GetCoefPackedValue();
         checkEquality(tmp_a, tmp_b, vecsize, "BFVrns Decrypt fails");
-    } else {
+    }
+    else {
         auto tmp_a = plaintext->GetPackedValue();
         auto tmp_b = result->GetPackedValue();
         checkEquality(tmp_a, tmp_b, vecsize, "BFVrns Decrypt fails");

@@ -28,21 +28,20 @@
 // OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //==================================================================================
-#ifndef SRC_PKE_UNITTEST_UTILS_SCHEMESWITCHING_DATA_SERIALIZER_H_
-#define SRC_PKE_UNITTEST_UTILS_SCHEMESWITCHING_DATA_SERIALIZER_H_
-
-#include <cstdint>
-#include <memory>
-#include <string>
+#ifndef __SCHEMESWITCHING_DATA_SERIALIZER_H__
+#define __SCHEMESWITCHING_DATA_SERIALIZER_H__
 
 #include "cryptocontext.h"
+
+#include <memory>
+#include <string>
 
 namespace lbcrypto {
 
 class DataAndLocation {
     std::string getDataDir();
 
-  protected:
+protected:
     CryptoContext<DCRTPoly> cryptoContext{nullptr};
     PublicKey<DCRTPoly> publicKey{nullptr};
     std::shared_ptr<lbcrypto::BinFHEContext> binFHECryptoContext{nullptr};
@@ -50,17 +49,19 @@ class DataAndLocation {
     Ciphertext<DCRTPoly> RAWCiphertext{nullptr};
 
     // Save-Load locations
-    std::string dataDirectory = "demoData";
-    const std::string cryptoContextFile = "cryptocontext.txt";
-    const std::string pubKeyFile = "key_pub.txt";
-    const std::string multKeyFile = "key_mult.txt";
-    const std::string rotKeyFile = "key_rot.txt";
-    const std::string FHEWtoCKKSSwitchKeyFile = "key_switch_fhew_ckks.txt";
-    const std::string ciphertextFile = "ciphertext.txt";  // RAW ciphertext
-    const std::string binFHECryptoContextFile = "binfhe_cryptocontext.txt";
-    const std::string binFHEBootKeyFile = "key_binfhe_boot.txt";
-    const std::string baseBTKeyFile = "key_bt.txt";
-    const std::string keyIndexFile = "key_indices.txt";
+    std::string dataDirectory                  = "demoData";
+    const std::string cryptoContextFile        = "cryptocontext.txt";
+    const std::string pubKeyFile               = "key_pub.txt";
+    const std::string multKeyFile              = "key_mult.txt";
+    const std::string rotKeyFile               = "key_rot.txt";
+    const std::string FHEWtoCKKSSwitchKeyFile  = "key_switch_fhew_ckks.txt";
+    const std::string ciphertextFile           = "ciphertext.txt";  // RAW ciphertext
+    const std::string binFHECryptoContextFile  = "binfhe_cryptocontext.txt";
+    const std::string binFHEBootRefreshKeyFile = "key_binfhe_boot_refresh.txt";
+    const std::string binFHEBootRotKeyFile     = "key_binfhe_boot_rot.txt";
+    const std::string baseRefreshKeyFile       = "key_refresh.txt";
+    const std::string baseSwitchingKeyFile     = "key_switching.txt";
+    const std::string keyIndexFile             = "key_indices.txt";
 
     std::string createMapFileName(uint32_t index, const std::string& baseFileName) {
         return std::string(dataDirectory) + "/" + std::to_string(index) + "_" + baseFileName;
@@ -75,7 +76,7 @@ class DataAndLocation {
           FHEWtoCKKSSwitchKey(cryptoContext0->GetSwkFC()),
           RAWCiphertext(RAWCiphertext0) {}
 
-  public:
+public:
     void SetDataDirectory(const std::string& dir) {
         if (dir.empty()) {
             OPENFHE_THROW("dir is an empty string");
@@ -90,7 +91,7 @@ class DataAndLocation {
 };
 
 class SchemeSwitchingDataSerializer : public DataAndLocation {
-  public:
+public:
     SchemeSwitchingDataSerializer(CryptoContext<DCRTPoly> cryptoContext0, PublicKey<DCRTPoly> publicKey0,
                                   Ciphertext<DCRTPoly> RAWCiphertext0)
         : DataAndLocation(cryptoContext0, publicKey0, RAWCiphertext0) {}
@@ -99,7 +100,7 @@ class SchemeSwitchingDataSerializer : public DataAndLocation {
 };
 
 class SchemeSwitchingDataDeserializer : public DataAndLocation {
-  public:
+public:
     SchemeSwitchingDataDeserializer() = default;
 
     CryptoContext<DCRTPoly> getCryptoContext() {
@@ -117,4 +118,4 @@ class SchemeSwitchingDataDeserializer : public DataAndLocation {
 
 }  // namespace lbcrypto
 
-#endif  // SRC_PKE_UNITTEST_UTILS_SCHEMESWITCHING_DATA_SERIALIZER_H_
+#endif  // __SCHEMESWITCHING_DATA_SERIALIZER_H__

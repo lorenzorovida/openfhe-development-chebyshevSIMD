@@ -1,7 +1,7 @@
 //==================================================================================
 // BSD 2-Clause License
 //
-// Copyright (c) 2014-2026, NJIT, Duality Technologies Inc. and other contributors
+// Copyright (c) 2014-2022, NJIT, Duality Technologies Inc. and other contributors
 //
 // All rights reserved.
 //
@@ -29,40 +29,36 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //==================================================================================
 
-#ifndef SRC_CORE_INCLUDE_MATH_HAL_BASICINT_H_
-#define SRC_CORE_INCLUDE_MATH_HAL_BASICINT_H_
-
-#include <cstdint>
+#ifndef __BASICINT_H__
+#define __BASICINT_H__
 
 #include "config_core.h"
-
-#define MAX_MODULUS_SIZE32                28
-#define MAX_MODULUS_SIZE64                60
-#define MAX_MODULUS_SIZE128               121
-#define COMPOSITESCALING_MAX_MODULUS_SIZE 121
+#include <cstdint>
 
 // clang-format off
+#define COMPOSITESCALING_MAX_MODULUS_SIZE 121
 #if NATIVEINT == 128
-    #define MAX_MODULUS_SIZE MAX_MODULUS_SIZE128
+    #define MAX_MODULUS_SIZE 121
     using BasicInteger    = unsigned __int128;
     using DoubleNativeInt = unsigned __int128;
     using uint128_t       = unsigned __int128;
     using int128_t        = __int128;
 #elif NATIVEINT == 64
-    #define MAX_MODULUS_SIZE MAX_MODULUS_SIZE64
     #if defined(HAVE_INT128)
+        #define MAX_MODULUS_SIZE 60
         using BasicInteger    = uint64_t;
         using DoubleNativeInt = unsigned __int128;
         using uint128_t       = unsigned __int128;
         using int128_t        = __int128;
     #else
+        #define MAX_MODULUS_SIZE 57
         using BasicInteger    = uint64_t;
         using DoubleNativeInt = uint64_t;
         using uint128_t       = uint64_t;
         using int128_t        = int64_t;
     #endif
 #elif NATIVEINT == 32
-    #define MAX_MODULUS_SIZE MAX_MODULUS_SIZE32
+    #define MAX_MODULUS_SIZE 28
     using BasicInteger    = uint32_t;
     using DoubleNativeInt = uint64_t;
     using uint128_t       = uint64_t;
@@ -72,4 +68,4 @@
 #endif
 // clang-format on
 
-#endif  // SRC_CORE_INCLUDE_MATH_HAL_BASICINT_H_
+#endif  // __BASICINT_H__

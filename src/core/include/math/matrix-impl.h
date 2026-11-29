@@ -33,15 +33,16 @@
   This code provide a templated matrix implementation
  */
 
-#ifndef SRC_CORE_INCLUDE_MATH_MATRIX_IMPL_H_
-#define SRC_CORE_INCLUDE_MATH_MATRIX_IMPL_H_
+#ifndef LBCRYPTO_INC_MATH_MATRIX_IMP_H
+#define LBCRYPTO_INC_MATH_MATRIX_IMP_H
+
+#include "math/matrix.h"
+
+#include "utils/exception.h"
+#include "utils/parallel.h"
 
 #include <utility>
 #include <vector>
-
-#include "math/matrix.h"
-#include "utils/exception.h"
-#include "utils/parallel.h"
 
 namespace lbcrypto {
 
@@ -84,14 +85,15 @@ Matrix<Element> Matrix<Element>::Mult(Matrix<Element> const& other) const {
     }
     Matrix<Element> result(allocZero, rows, other.cols);
     if (rows == 1) {
-#pragma omp parallel for num_threads(OpenFHEParallelControls.GetThreadLimit(result.cols))
+#pragma omp parallel for
         for (size_t col = 0; col < result.cols; ++col) {
             for (size_t i = 0; i < cols; ++i) {
                 result.data[0][col] += data[0][i] * other.data[i][col];
             }
         }
-    } else {
-#pragma omp parallel for num_threads(OpenFHEParallelControls.GetThreadLimit(result.rows))
+    }
+    else {
+#pragma omp parallel for
         for (size_t row = 0; row < result.rows; ++row) {
             for (size_t i = 0; i < cols; ++i) {
                 for (size_t col = 0; col < result.cols; ++col) {
@@ -108,7 +110,7 @@ Matrix<Element>& Matrix<Element>::operator+=(Matrix<Element> const& other) {
     if (rows != other.rows || cols != other.cols) {
         OPENFHE_THROW("Addition operands have incompatible dimensions");
     }
-#pragma omp parallel for num_threads(OpenFHEParallelControls.GetThreadLimit(cols))
+#pragma omp parallel for
     for (size_t j = 0; j < cols; ++j) {
         for (size_t i = 0; i < rows; ++i) {
             data[i][j] += other.data[i][j];
@@ -122,7 +124,7 @@ Matrix<Element>& Matrix<Element>::operator-=(Matrix<Element> const& other) {
     if (rows != other.rows || cols != other.cols) {
         OPENFHE_THROW("Subtraction operands have incompatible dimensions");
     }
-#pragma omp parallel for num_threads(OpenFHEParallelControls.GetThreadLimit(cols))
+#pragma omp parallel for
     for (size_t j = 0; j < cols; ++j) {
         for (size_t i = 0; i < rows; ++i) {
             data[i][j] -= other.data[i][j];
@@ -160,9 +162,11 @@ void Matrix<Element>::Determinant(Element* determinant) const {
 
     if (rows == 1) {
         *determinant = data[0][0];
-    } else if (rows == 2) {
+    }
+    else if (rows == 2) {
         *determinant = data[0][0] * (data[1][1]) - data[1][0] * (data[0][1]);
-    } else {
+    }
+    else {
         size_t j1, j2;
         size_t n = rows;
 
@@ -258,9 +262,13 @@ Matrix<Element>& Matrix<Element>::VStack(Matrix<Element> const& other) {
     if (cols != other.cols) {
         OPENFHE_THROW("VStack rows not equal size");
     }
-    data.reserve(rows + other.rows);
-    for (size_t row = 0; row < other.rows; ++row)
-        data.push_back(other.data[row]);
+    for (size_t row = 0; row < other.rows; ++row) {
+        data_row_t rowElems;
+        for (auto elem = other.data[row].begin(); elem != other.data[row].end(); ++elem) {
+            rowElems.push_back(*elem);
+        }
+        data.push_back(std::move(rowElems));
+    }
     rows += other.rows;
     return *this;
 }
@@ -272,7 +280,10 @@ inline Matrix<Element>& Matrix<Element>::HStack(Matrix<Element> const& other) {
         OPENFHE_THROW("HStack cols not equal size");
     }
     for (size_t row = 0; row < rows; ++row) {
-        data_row_t rowElems(other.data[row]);
+        data_row_t rowElems;
+        for (auto& elem : other.data[row]) {
+            rowElems.push_back(elem);
+        }
         MoveAppend(data[row], rowElems);
     }
     cols += other.cols;
@@ -299,7 +310,7 @@ template <class Element>
 Matrix<Element> Matrix<Element>::MultByUnityVector() const {
     Matrix<Element> result(allocZero, rows, 1);
 
-#pragma omp parallel for num_threads(OpenFHEParallelControls.GetThreadLimit(result.rows))
+#pragma omp parallel for
     for (size_t row = 0; row < result.rows; ++row) {
         for (size_t col = 0; col < cols; ++col) {
             result.data[row][0] += data[row][col];
@@ -317,7 +328,7 @@ template <class Element>
 Matrix<Element> Matrix<Element>::MultByRandomVector(std::vector<int> ranvec) const {
     Matrix<Element> result(allocZero, rows, 1);
 
-#pragma omp parallel for num_threads(OpenFHEParallelControls.GetThreadLimit(result.rows))
+#pragma omp parallel for
     for (size_t row = 0; row < result.rows; ++row) {
         for (size_t col = 0; col < cols; ++col) {
             if (ranvec[col] == 1)
@@ -329,4 +340,4 @@ Matrix<Element> Matrix<Element>::MultByRandomVector(std::vector<int> ranvec) con
 
 }  // namespace lbcrypto
 
-#endif  // SRC_CORE_INCLUDE_MATH_MATRIX_IMPL_H_
+#endif

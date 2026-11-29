@@ -28,8 +28,8 @@
 // OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //==================================================================================
-#ifndef SRC_BINFHE_INCLUDE_LWE_KEYPAIR_FWD_H_
-#define SRC_BINFHE_INCLUDE_LWE_KEYPAIR_FWD_H_
+#ifndef __LWE_KEYPAIR_FWD_H__
+#define __LWE_KEYPAIR_FWD_H__
 
 #include <memory>
 
@@ -37,9 +37,9 @@ namespace lbcrypto {
 
 class LWEKeyPairImpl;
 
-using LWEKeyPair = std::shared_ptr<LWEKeyPairImpl>;
+using LWEKeyPair      = std::shared_ptr<LWEKeyPairImpl>;
 using ConstLWEKeyPair = const std::shared_ptr<const LWEKeyPairImpl>;
 
 }  // namespace lbcrypto
 
-#endif  // SRC_BINFHE_INCLUDE_LWE_KEYPAIR_FWD_H_
+#endif  // __LWE_KEYPAIR_FWD_H__

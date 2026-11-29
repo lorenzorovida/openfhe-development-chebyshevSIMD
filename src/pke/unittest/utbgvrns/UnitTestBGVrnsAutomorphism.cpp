@@ -29,23 +29,18 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //==================================================================================
 
-#include <cstdint>
-#include <iostream>
-#include <map>
-#include <numeric>
-#include <sstream>
-#include <string>
-#include <unordered_map>
-#include <utility>
-#include <vector>
-
 #include "BaseTestCase.h"
+#include "gtest/gtest.h"
 #include "UnitTestCCParams.h"
 #include "UnitTestCryptoContext.h"
 #include "UnitTestReadCSVData.h"
 #include "UnitTestUtils.h"
-#include "gtest/gtest.h"
 
+#include <iostream>
+#include <unordered_map>
+#include <vector>
+
+#if !defined(__EMSCRIPTEN__)
 using namespace lbcrypto;
 class Params;
 
@@ -57,9 +52,9 @@ enum TEST_CASE_TYPE : int {
 };
 TEST_CASE_TYPE convertStringToCaseType(const std::string& str) {
     const std::unordered_map<std::string, TEST_CASE_TYPE> stringToCaseType = {
-            {"BGVRNS_AUTOMORPHISM", BGVRNS_AUTOMORPHISM},
-            {"EVAL_AT_INDX_PACKED_ARRAY", EVAL_AT_INDX_PACKED_ARRAY},
-            {"EVAL_SUM_PACKED_ARRAY", EVAL_SUM_PACKED_ARRAY}};
+        {"BGVRNS_AUTOMORPHISM", BGVRNS_AUTOMORPHISM},
+        {"EVAL_AT_INDX_PACKED_ARRAY", EVAL_AT_INDX_PACKED_ARRAY},
+        {"EVAL_SUM_PACKED_ARRAY", EVAL_SUM_PACKED_ARRAY}};
     auto search = stringToCaseType.find(str);
     if (stringToCaseType.end() != search) {
         return search->second;
@@ -68,9 +63,9 @@ TEST_CASE_TYPE convertStringToCaseType(const std::string& str) {
 }
 static std::ostream& operator<<(std::ostream& os, const TEST_CASE_TYPE& type) {
     const std::unordered_map<TEST_CASE_TYPE, std::string> caseTypeToString = {
-            {BGVRNS_AUTOMORPHISM, "BGVRNS_AUTOMORPHISM"},
-            {EVAL_AT_INDX_PACKED_ARRAY, "EVAL_AT_INDX_PACKED_ARRAY"},
-            {EVAL_SUM_PACKED_ARRAY, "EVAL_SUM_PACKED_ARRAY"}};
+        {BGVRNS_AUTOMORPHISM, "BGVRNS_AUTOMORPHISM"},
+        {EVAL_AT_INDX_PACKED_ARRAY, "EVAL_AT_INDX_PACKED_ARRAY"},
+        {EVAL_SUM_PACKED_ARRAY, "EVAL_SUM_PACKED_ARRAY"}};
     auto search = caseTypeToString.find(type);
     if (caseTypeToString.end() != search) {
         return os << search->second;
@@ -91,15 +86,15 @@ enum TEST_CASE_ERROR {
 };
 TEST_CASE_ERROR convertStringToCaseError(const std::string& str) {
     std::unordered_map<std::string, TEST_CASE_ERROR> stringToError = {
-            {"SUCCESS", SUCCESS},
-            {"CORNER_CASES", CORNER_CASES},
-            {"INVALID_INPUT_DATA", INVALID_INPUT_DATA},
-            {"INVALID_PRIVATE_KEY", INVALID_PRIVATE_KEY},
-            {"INVALID_PUBLIC_KEY", INVALID_PUBLIC_KEY},
-            {"INVALID_EVAL_KEY", INVALID_EVAL_KEY},
-            {"INVALID_INDEX", INVALID_INDEX},
-            {"INVALID_BATCH_SIZE", INVALID_BATCH_SIZE},
-            {"NO_KEY_GEN_CALL", NO_KEY_GEN_CALL},
+        {"SUCCESS", SUCCESS},
+        {"CORNER_CASES", CORNER_CASES},
+        {"INVALID_INPUT_DATA", INVALID_INPUT_DATA},
+        {"INVALID_PRIVATE_KEY", INVALID_PRIVATE_KEY},
+        {"INVALID_PUBLIC_KEY", INVALID_PUBLIC_KEY},
+        {"INVALID_EVAL_KEY", INVALID_EVAL_KEY},
+        {"INVALID_INDEX", INVALID_INDEX},
+        {"INVALID_BATCH_SIZE", INVALID_BATCH_SIZE},
+        {"NO_KEY_GEN_CALL", NO_KEY_GEN_CALL},
     };
     auto search = stringToError.find(str);
     if (stringToError.end() != search) {
@@ -153,9 +148,9 @@ std::vector<TEST_CASE_UTBGVRNS_AUTOMORPHISM> getTestData(std::string fileName) {
     for (const std::vector<std::string>& vec : fileRows) {
         TEST_CASE_UTBGVRNS_AUTOMORPHISM testCase;
 
-        auto it = vec.begin();
+        auto it               = vec.begin();
         testCase.testCaseType = convertStringToCaseType(*it);
-        testCase.description = *(++it);
+        testCase.description  = *(++it);
 
         // size_t numOverrides = testCase.populateCryptoContextParams(++it);
         size_t numOverrides = testCase.setCryptoContextParamsOverrides(++it);
@@ -185,15 +180,15 @@ static std::vector<TEST_CASE_UTBGVRNS_AUTOMORPHISM> testCasesUTBGVRNS_AUTOMORPHI
 //===========================================================================================================
 
 class UTBGVRNS_AUTOMORPHISM : public ::testing::TestWithParam<TEST_CASE_UTBGVRNS_AUTOMORPHISM> {
-    using Element = DCRTPoly;
+    using Element    = DCRTPoly;
     const double eps = EPSILON;
 
     const std::vector<int64_t> vector8{1, 2, 3, 4, 5, 6, 7, 8};
     const std::vector<int64_t> vectorFailure{1, 2, 3, 4};
-    const uint32_t invalidIndexAutomorphism = 4;
-    const int64_t vector8Sum = std::accumulate(vector8.begin(), vector8.end(), int64_t(0));  // 36
+    const usint invalidIndexAutomorphism = 4;
+    const int64_t vector8Sum             = std::accumulate(vector8.begin(), vector8.end(), int64_t(0));  // 36
 
-  protected:
+protected:
     void SetUp() {
         OpenFHEParallelControls.UnitTestStart();
     }
@@ -212,26 +207,26 @@ class UTBGVRNS_AUTOMORPHISM : public ::testing::TestWithParam<TEST_CASE_UTBGVRNS
                 // Initialize the public key containers.
                 KeyPair<Element> kp = cc->KeyGen();
 
-                index = (INVALID_INDEX == testData.error) ? invalidIndexAutomorphism : index;
+                index                         = (INVALID_INDEX == testData.error) ? invalidIndexAutomorphism : index;
                 std::vector<int64_t> inputVec = (INVALID_INPUT_DATA == testData.error) ? vectorFailure : vector8;
-                Plaintext intArray = cc->MakePackedPlaintext(inputVec);
+                Plaintext intArray            = cc->MakePackedPlaintext(inputVec);
 
                 Ciphertext<Element> ciphertext =
-                        (INVALID_PUBLIC_KEY == testData.error) ?
-                                cc->Encrypt(static_cast<const PublicKey<Element>>(nullptr), intArray) :
-                                cc->Encrypt(kp.publicKey, intArray);
+                    (INVALID_PUBLIC_KEY == testData.error) ?
+                        cc->Encrypt(static_cast<const PublicKey<Element>>(nullptr), intArray) :
+                        cc->Encrypt(kp.publicKey, intArray);
 
-                std::vector<uint32_t> indexList(testData.indexList);
+                std::vector<usint> indexList(testData.indexList);
 
                 auto evalKeys =
-                        (INVALID_PRIVATE_KEY == testData.error) ?
-                                cc->EvalAutomorphismKeyGen(static_cast<const PrivateKey<Element>>(nullptr), indexList) :
-                                cc->EvalAutomorphismKeyGen(kp.secretKey, indexList);
+                    (INVALID_PRIVATE_KEY == testData.error) ?
+                        cc->EvalAutomorphismKeyGen(static_cast<const PrivateKey<Element>>(nullptr), indexList) :
+                        cc->EvalAutomorphismKeyGen(kp.secretKey, indexList);
 
-                std::map<uint32_t, EvalKey<Element>> emptyEvalKeys;
+                std::map<usint, EvalKey<Element>> emptyEvalKeys;
                 Ciphertext<Element> p1 = (INVALID_EVAL_KEY == testData.error) ?
-                                                 cc->EvalAutomorphism(ciphertext, index, emptyEvalKeys) :
-                                                 cc->EvalAutomorphism(ciphertext, index, *evalKeys);
+                                             cc->EvalAutomorphism(ciphertext, index, emptyEvalKeys) :
+                                             cc->EvalAutomorphism(ciphertext, index, *evalKeys);
 
                 Plaintext intArrayNew;
                 cc->Decrypt(kp.secretKey, p1, &intArrayNew);
@@ -252,7 +247,8 @@ class UTBGVRNS_AUTOMORPHISM : public ::testing::TestWithParam<TEST_CASE_UTBGVRNS
                         EXPECT_EQ(0, 1);
                         break;
                 }
-            } catch (std::exception& e) {
+            }
+            catch (std::exception& e) {
                 switch (testData.error) {
                     case SUCCESS:
                     case INVALID_INPUT_DATA:
@@ -264,7 +260,8 @@ class UTBGVRNS_AUTOMORPHISM : public ::testing::TestWithParam<TEST_CASE_UTBGVRNS
                         EXPECT_EQ(1, 1);
                         break;
                 }
-            } catch (...) {
+            }
+            catch (...) {
                 UNIT_TEST_HANDLE_ALL_EXCEPTIONS;
             }
         }
@@ -280,7 +277,7 @@ class UTBGVRNS_AUTOMORPHISM : public ::testing::TestWithParam<TEST_CASE_UTBGVRNS
                 KeyPair<Element> kp = cc->KeyGen();
 
                 std::vector<int64_t> inputVec = (INVALID_INPUT_DATA == testData.error) ? vectorFailure : vector8;
-                Plaintext intArray = cc->MakePackedPlaintext(inputVec);
+                Plaintext intArray            = cc->MakePackedPlaintext(inputVec);
 
                 if (NO_KEY_GEN_CALL != testData.error) {
                     std::vector<int32_t> indices{(int32_t)index, (int32_t)-index};
@@ -291,9 +288,9 @@ class UTBGVRNS_AUTOMORPHISM : public ::testing::TestWithParam<TEST_CASE_UTBGVRNS
                 }
 
                 Ciphertext<Element> ciphertext =
-                        (INVALID_PUBLIC_KEY == testData.error) ?
-                                cc->Encrypt(static_cast<const PublicKey<Element>>(nullptr), intArray) :
-                                cc->Encrypt(kp.publicKey, intArray);
+                    (INVALID_PUBLIC_KEY == testData.error) ?
+                        cc->Encrypt(static_cast<const PublicKey<Element>>(nullptr), intArray) :
+                        cc->Encrypt(kp.publicKey, intArray);
 
                 if (INVALID_INDEX == testData.error)
                     index = invalidIndexAutomorphism;
@@ -321,7 +318,8 @@ class UTBGVRNS_AUTOMORPHISM : public ::testing::TestWithParam<TEST_CASE_UTBGVRNS
                         EXPECT_EQ(0, 1);
                         break;
                 }
-            } catch (std::exception& e) {
+            }
+            catch (std::exception& e) {
                 switch (testData.error) {
                     case SUCCESS:
                     case CORNER_CASES:
@@ -334,7 +332,8 @@ class UTBGVRNS_AUTOMORPHISM : public ::testing::TestWithParam<TEST_CASE_UTBGVRNS
                         EXPECT_EQ(1, 1);
                         break;
                 }
-            } catch (...) {
+            }
+            catch (...) {
                 UNIT_TEST_HANDLE_ALL_EXCEPTIONS;
             }
         }
@@ -349,7 +348,7 @@ class UTBGVRNS_AUTOMORPHISM : public ::testing::TestWithParam<TEST_CASE_UTBGVRNS
             KeyPair<Element> kp = cc->KeyGen();
 
             std::vector<int64_t> inputVec = vector8;
-            Plaintext intArray = cc->MakePackedPlaintext(inputVec);
+            Plaintext intArray            = cc->MakePackedPlaintext(inputVec);
 
             if (NO_KEY_GEN_CALL != testData.error) {
                 if (INVALID_PRIVATE_KEY == testData.error)
@@ -358,13 +357,12 @@ class UTBGVRNS_AUTOMORPHISM : public ::testing::TestWithParam<TEST_CASE_UTBGVRNS
                     cc->EvalSumKeyGen(kp.secretKey);
             }
 
-            Ciphertext<Element> ciphertext =
-                    (INVALID_PUBLIC_KEY == testData.error) ?
-                            cc->Encrypt(static_cast<const PublicKey<Element>>(nullptr), intArray) :
-                            cc->Encrypt(kp.publicKey, intArray);
+            Ciphertext<Element> ciphertext = (INVALID_PUBLIC_KEY == testData.error) ?
+                                                 cc->Encrypt(static_cast<const PublicKey<Element>>(nullptr), intArray) :
+                                                 cc->Encrypt(kp.publicKey, intArray);
 
-            uint32_t batchSize = 8;
-            uint32_t batchSz = (INVALID_BATCH_SIZE == testData.error) ? (batchSize * 1000) : batchSize;
+            uint32_t batchSize     = 8;
+            uint32_t batchSz       = (INVALID_BATCH_SIZE == testData.error) ? (batchSize * 1000) : batchSize;
             Ciphertext<Element> p1 = cc->EvalSum(ciphertext, batchSz);
 
             Plaintext intArrayNew;
@@ -381,14 +379,17 @@ class UTBGVRNS_AUTOMORPHISM : public ::testing::TestWithParam<TEST_CASE_UTBGVRNS
                     EXPECT_EQ(0, 1);
                     break;
             }
-        } catch (std::exception& e) {
+        }
+        catch (std::exception& e) {
             if (SUCCESS == testData.error) {
                 std::cerr << "Exception thrown from " << __func__ << "(): " << e.what() << std::endl;
                 // make it fail
                 EXPECT_EQ(0, 1);
-            } else
+            }
+            else
                 EXPECT_EQ(1, 1);
-        } catch (...) {
+        }
+        catch (...) {
             UNIT_TEST_HANDLE_ALL_EXCEPTIONS;
         }
     }
@@ -416,3 +417,4 @@ TEST_P(UTBGVRNS_AUTOMORPHISM, Automorphism) {
 
 INSTANTIATE_TEST_SUITE_P(UnitTests, UTBGVRNS_AUTOMORPHISM, ::testing::ValuesIn(testCasesUTBGVRNS_AUTOMORPHISM),
                          testName);
+#endif  // __EMSCRIPTEN__

@@ -28,8 +28,8 @@
 // OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //==================================================================================
-#ifndef SRC_BINFHE_INCLUDE_LWE_CIPHERTEXT_FWD_H_
-#define SRC_BINFHE_INCLUDE_LWE_CIPHERTEXT_FWD_H_
+#ifndef __LWE_CIPHERTEXT_FWD_H__
+#define __LWE_CIPHERTEXT_FWD_H__
 
 #include <memory>
 
@@ -37,9 +37,9 @@ namespace lbcrypto {
 
 class LWECiphertextImpl;
 
-using LWECiphertext = std::shared_ptr<LWECiphertextImpl>;
+using LWECiphertext      = std::shared_ptr<LWECiphertextImpl>;
 using ConstLWECiphertext = const std::shared_ptr<const LWECiphertextImpl>;
 
 }  // namespace lbcrypto
 
-#endif  // SRC_BINFHE_INCLUDE_LWE_CIPHERTEXT_FWD_H_
+#endif  // __LWE_CIPHERTEXT_FWD_H__

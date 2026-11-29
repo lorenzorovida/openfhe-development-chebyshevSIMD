@@ -32,8 +32,8 @@
  * It is a lightweight file to be included where we need the declaration of PrivateKey only
  *
  */
-#ifndef SRC_PKE_INCLUDE_KEY_PRIVATEKEY_FWD_H_
-#define SRC_PKE_INCLUDE_KEY_PRIVATEKEY_FWD_H_
+#ifndef __PRIVATEKEY_FWD_H__
+#define __PRIVATEKEY_FWD_H__
 
 #include <memory>
 
@@ -42,13 +42,9 @@ namespace lbcrypto {
 template <typename Element>
 class PrivateKeyImpl;
 
-/**
- * @brief Shared pointer to a private key; this is the type the public API passes around
- * @tparam Element a ring element.
- */
 template <typename Element>
 using PrivateKey = std::shared_ptr<PrivateKeyImpl<Element>>;
 
 }  // namespace lbcrypto
 
-#endif  // SRC_PKE_INCLUDE_KEY_PRIVATEKEY_FWD_H_
+#endif  // __PRIVATEKEY_FWD_H__

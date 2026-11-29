@@ -33,8 +33,8 @@
  * It is a lightweight file to be included where we need the declaration of CryptoContext only
  *
  */
-#ifndef SRC_PKE_INCLUDE_CRYPTOCONTEXT_FWD_H_
-#define SRC_PKE_INCLUDE_CRYPTOCONTEXT_FWD_H_
+#ifndef __CRYPTOCONTEXT_FWD_H__
+#define __CRYPTOCONTEXT_FWD_H__
 
 #include <memory>
 
@@ -46,6 +46,7 @@ class CryptoContextImpl;
 template <typename Element>
 using CryptoContext = std::shared_ptr<CryptoContextImpl<Element>>;
 
-}  // namespace lbcrypto
+} // namespace lbcrypto
 
-#endif  // SRC_PKE_INCLUDE_CRYPTOCONTEXT_FWD_H_
+#endif // __CRYPTOCONTEXT_FWD_H__
+

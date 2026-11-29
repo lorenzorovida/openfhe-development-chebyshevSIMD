@@ -33,8 +33,8 @@
   serialize keys; include this in any app that needs to serialize these objects
  */
 
-#ifndef SRC_PKE_INCLUDE_SCHEMEBASE_BASE_SER_H_
-#define SRC_PKE_INCLUDE_SCHEMEBASE_BASE_SER_H_
+#ifndef __BASE_SER_H__
+#define __BASE_SER_H__
 
 #include "lattice/hal/default/lat-backend-default.h"
 #include "utils/serial.h"
@@ -54,4 +54,4 @@ CEREAL_REGISTER_POLYMORPHIC_RELATION(lbcrypto::CryptoParametersBase<lbcrypto::DC
                                      lbcrypto::CryptoParametersRLWE<lbcrypto::DCRTPoly>);
 CEREAL_REGISTER_POLYMORPHIC_RELATION(lbcrypto::Serializable, lbcrypto::CryptoParametersBase<lbcrypto::DCRTPoly>);
 
-#endif  // SRC_PKE_INCLUDE_SCHEMEBASE_BASE_SER_H_
+#endif  // __BASE_SER_H__

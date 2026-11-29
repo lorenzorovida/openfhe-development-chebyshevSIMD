@@ -33,53 +33,31 @@
  * API to generate BFVRNS crypto context
  */
 
-#ifndef SRC_PKE_INCLUDE_SCHEME_BFVRNS_GEN_CRYPTOCONTEXT_BFVRNS_H_
-#define SRC_PKE_INCLUDE_SCHEME_BFVRNS_GEN_CRYPTOCONTEXT_BFVRNS_H_
+#ifndef __GEN_CRYPTOCONTEXT_BFVRNS_H__
+#define __GEN_CRYPTOCONTEXT_BFVRNS_H__
 
-#include "cryptocontext-fwd.h"
-#include "lattice/lat-hal.h"
-#include "scheme/bfvrns/bfvrns-cryptoparameters.h"
-#include "scheme/bfvrns/bfvrns-scheme.h"
 #include "scheme/bfvrns/gen-cryptocontext-bfvrns-internal.h"
 #include "scheme/bfvrns/gen-cryptocontext-bfvrns-params.h"
+#include "scheme/bfvrns/bfvrns-scheme.h"
+#include "scheme/bfvrns/bfvrns-cryptoparameters.h"
 #include "scheme/gen-cryptocontext-params-validation.h"
+#include "cryptocontext-fwd.h"
+#include "lattice/lat-hal.h"
 
 namespace lbcrypto {
 
 template <typename Element>
 class CryptoContextFactory;
 
-/**
- * @brief Context generator for the BFV scheme: binds the BFV scheme, crypto parameters and factory types
- * used by GenCryptoContext() and builds a CryptoContext from CCParams<CryptoContextBFVRNS>.
- */
 class CryptoContextBFVRNS {
     using Element = DCRTPoly;
 
-  public:
-    /**
-     * The crypto context type produced by this generator (required by GenCryptoContext()).
-     */
-    using ContextType = CryptoContext<Element>;  // required by GenCryptoContext() in gen-cryptocontext.h
-    /**
-     * The factory that registers and returns the generated contexts.
-     */
-    using Factory = CryptoContextFactory<Element>;
-    /**
-     * The scheme implementation class instantiated for the context.
-     */
+public:
+    using ContextType               = CryptoContext<Element>;  // required by GenCryptoContext() in gen-cryptocontext.h
+    using Factory                   = CryptoContextFactory<Element>;
     using PublicKeyEncryptionScheme = SchemeBFVRNS;
-    /**
-     * The crypto parameters class instantiated for the context.
-     */
-    using CryptoParams = CryptoParametersBFVRNS;
+    using CryptoParams              = CryptoParametersBFVRNS;
 
-    /**
-     * Validates the parameters and generates a BFV crypto context from them.
-     *
-     * @param parameters the BFV parameters.
-     * @return the generated crypto context.
-     */
     static CryptoContext<Element> genCryptoContext(const CCParams<CryptoContextBFVRNS>& parameters) {
         validateParametersForCryptocontext(parameters);
         return genCryptoContextBFVRNSInternal<CryptoContextBFVRNS, Element>(parameters);
@@ -88,4 +66,4 @@ class CryptoContextBFVRNS {
 
 }  // namespace lbcrypto
 
-#endif  // SRC_PKE_INCLUDE_SCHEME_BFVRNS_GEN_CRYPTOCONTEXT_BFVRNS_H_
+#endif  // __GEN_CRYPTOCONTEXT_BFVRNS_H__

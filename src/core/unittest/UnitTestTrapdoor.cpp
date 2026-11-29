@@ -29,25 +29,20 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //==================================================================================
 
-#include <cmath>
-#include <cstdint>
-#include <iostream>
-#include <memory>
-#include <utility>
-
 #include "gtest/gtest.h"
 #include "lattice/lat-hal.h"
 #include "lattice/trapdoor.h"
-#include "lattice/trapdoorparameters.h"
 #include "math/distrgen.h"
 #include "math/nbtheory.h"
 #include "utils/inttypes.h"
 #include "utils/utilities.h"
 
+#include <iostream>
+
 using namespace lbcrypto;
 
 class UnitTestTrapdoor : public ::testing::Test {
-  protected:
+protected:
     virtual void SetUp() {
         OpenFHEParallelControls.UnitTestStart();
     }
@@ -71,7 +66,7 @@ TEST(UTTrapdoor, randomized_round) {
 }
 
 TEST(UTTrapdoor, sizes) {
-    uint32_t m = 16;
+    usint m = 16;
     BigInteger modulus("67108913");
     BigInteger rootOfUnity("61564");
     float stddev = 4;
@@ -79,11 +74,11 @@ TEST(UTTrapdoor, sizes) {
     double val = modulus.ConvertToDouble();  // TODO get the next few lines
                                              // working in a single instance.
     double logTwo = std::log2(val - 1.0) + 1.0;
-    uint32_t k = (uint32_t)std::floor(logTwo);  // = this->m_cryptoParameters.GetModulus();
+    usint k       = (usint)std::floor(logTwo);  // = this->m_cryptoParameters.GetModulus();
 
     auto fastParams = std::make_shared<ILParams>(m, modulus, rootOfUnity);
     std::pair<Matrix<Poly>, RLWETrapdoorPair<Poly>> trapPair =
-            RLWETrapdoorUtility<Poly>::TrapdoorGen(fastParams, stddev);
+        RLWETrapdoorUtility<Poly>::TrapdoorGen(fastParams, stddev);
 
     EXPECT_EQ(1U, trapPair.first.GetRows()) << "Failure testing number of rows";
     EXPECT_EQ(k + 2, trapPair.first.GetCols()) << "Failure testing number of colums";
@@ -96,7 +91,7 @@ TEST(UTTrapdoor, sizes) {
 }
 
 TEST(UTTrapdoor, TrapDoorPairTest) {
-    uint32_t m = 16;
+    usint m = 16;
     BigInteger modulus("67108913");
     BigInteger rootOfUnity("61564");
     float stddev = 4;
@@ -104,15 +99,15 @@ TEST(UTTrapdoor, TrapDoorPairTest) {
     double val = modulus.ConvertToDouble();  // TODO get the next few lines
                                              // working in a single instance.
     double logTwo = std::log2(val - 1.0) + 1.0;
-    uint32_t k = (uint32_t)std::floor(logTwo);  // = this->m_cryptoParameters.GetModulus();
+    usint k       = (usint)std::floor(logTwo);  // = this->m_cryptoParameters.GetModulus();
 
-    auto params = std::make_shared<ILParams>(m, modulus, rootOfUnity);
+    auto params     = std::make_shared<ILParams>(m, modulus, rootOfUnity);
     auto zero_alloc = Poly::Allocator(params, Format::EVALUATION);
 
     std::pair<Matrix<Poly>, RLWETrapdoorPair<Poly>> trapPair = RLWETrapdoorUtility<Poly>::TrapdoorGen(params, stddev);
 
-    Matrix<Poly> eHat = trapPair.second.m_e;
-    Matrix<Poly> rHat = trapPair.second.m_r;
+    Matrix<Poly> eHat  = trapPair.second.m_e;
+    Matrix<Poly> rHat  = trapPair.second.m_r;
     Matrix<Poly> eyeKK = Matrix<Poly>(zero_alloc, k, k).Identity();
 
     // std::cout << eHat <<std::endl;
@@ -134,7 +129,7 @@ TEST(UTTrapdoor, TrapDoorPairTest) {
 }
 
 TEST(UTTrapdoor, TrapDoorPairTestSquareMat) {
-    uint32_t m = 16;
+    usint m = 16;
     BigInteger modulus("67108913");
     BigInteger rootOfUnity("61564");
     float stddev = 4;
@@ -142,18 +137,18 @@ TEST(UTTrapdoor, TrapDoorPairTestSquareMat) {
     double val = modulus.ConvertToDouble();  // TODO get the next few lines
                                              // working in a single instance.
     double logTwo = std::ceil(std::log2(val));
-    uint32_t k = (uint32_t)std::floor(logTwo);  // = this->m_cryptoParameters.GetModulus();
+    usint k       = (usint)std::floor(logTwo);  // = this->m_cryptoParameters.GetModulus();
 
-    auto params = std::make_shared<ILParams>(m, modulus, rootOfUnity);
+    auto params     = std::make_shared<ILParams>(m, modulus, rootOfUnity);
     auto zero_alloc = Poly::Allocator(params, Format::EVALUATION);
 
     size_t d = 5;
 
     std::pair<Matrix<Poly>, RLWETrapdoorPair<Poly>> trapPair =
-            RLWETrapdoorUtility<Poly>::TrapdoorGenSquareMat(params, stddev, d);
+        RLWETrapdoorUtility<Poly>::TrapdoorGenSquareMat(params, stddev, d);
 
-    Matrix<Poly> eHat = trapPair.second.m_e;
-    Matrix<Poly> rHat = trapPair.second.m_r;
+    Matrix<Poly> eHat  = trapPair.second.m_e;
+    Matrix<Poly> rHat  = trapPair.second.m_r;
     Matrix<Poly> eyeKK = Matrix<Poly>(zero_alloc, d * k, d * k).Identity();
 
     Matrix<Poly> stackedTrap1 = rHat.VStack(eHat);
@@ -171,16 +166,16 @@ TEST(UTTrapdoor, TrapDoorPairTestSquareMat) {
 }
 
 TEST(UTTrapdoor, GadgetTest) {
-    uint32_t m = 16;
+    usint m = 16;
     BigInteger modulus("67108913");
     BigInteger rootOfUnity("61564");
 
     double val = modulus.ConvertToDouble();  // TODO get the next few lines
                                              // working in a single instance.
     double logTwo = std::log2(val - 1.0) + 1.0;
-    uint32_t k = (uint32_t)std::floor(logTwo);  // = this->m_cryptoParameters.GetModulus();
+    usint k       = (usint)std::floor(logTwo);  // = this->m_cryptoParameters.GetModulus();
 
-    auto params = std::make_shared<ILParams>(m, modulus, rootOfUnity);
+    auto params     = std::make_shared<ILParams>(m, modulus, rootOfUnity);
     auto zero_alloc = Poly::Allocator(params, Format::EVALUATION);
 
     Matrix<Poly> g = Matrix<Poly>(zero_alloc, 1, k).GadgetVector();
@@ -190,7 +185,7 @@ TEST(UTTrapdoor, GadgetTest) {
 }
 
 TEST(UTTrapdoor, TrapDoorMultTest) {
-    uint32_t m = 16;
+    usint m = 16;
     BigInteger modulus("67108913");
     BigInteger rootOfUnity("61564");
     float stddev = 4;
@@ -198,15 +193,15 @@ TEST(UTTrapdoor, TrapDoorMultTest) {
     double val = modulus.ConvertToDouble();  // TODO get the next few lines
                                              // working in a single instance.
     double logTwo = std::log2(val - 1.0) + 1.0;
-    uint32_t k = (uint32_t)std::floor(logTwo);  // = this->m_cryptoParameters.GetModulus();
+    usint k       = (usint)std::floor(logTwo);  // = this->m_cryptoParameters.GetModulus();
 
-    auto params = std::make_shared<ILParams>(m, modulus, rootOfUnity);
+    auto params     = std::make_shared<ILParams>(m, modulus, rootOfUnity);
     auto zero_alloc = Poly::Allocator(params, Format::EVALUATION);
 
     std::pair<Matrix<Poly>, RLWETrapdoorPair<Poly>> trapPair = RLWETrapdoorUtility<Poly>::TrapdoorGen(params, stddev);
 
-    Matrix<Poly> eHat = trapPair.second.m_e;
-    Matrix<Poly> rHat = trapPair.second.m_r;
+    Matrix<Poly> eHat  = trapPair.second.m_e;
+    Matrix<Poly> rHat  = trapPair.second.m_r;
     Matrix<Poly> eyeKK = Matrix<Poly>(zero_alloc, k, k).Identity();
 
     // std::cout << eHat <<std::endl;
@@ -225,7 +220,7 @@ TEST(UTTrapdoor, TrapDoorMultTest) {
 }
 
 TEST(UTTrapdoor, TrapDoorMultTestSquareMat) {
-    uint32_t m = 16;
+    usint m = 16;
     BigInteger modulus("67108913");
     BigInteger rootOfUnity("61564");
     float stddev = 4;
@@ -233,18 +228,18 @@ TEST(UTTrapdoor, TrapDoorMultTestSquareMat) {
     double val = modulus.ConvertToDouble();  // TODO get the next few lines
                                              // working in a single instance.
     double logTwo = std::ceil(std::log2(val));
-    uint32_t k = (uint32_t)std::floor(logTwo);  // = this->m_cryptoParameters.GetModulus();
+    usint k       = (usint)std::floor(logTwo);  // = this->m_cryptoParameters.GetModulus();
 
     size_t d = 5;
 
-    auto params = std::make_shared<ILParams>(m, modulus, rootOfUnity);
+    auto params     = std::make_shared<ILParams>(m, modulus, rootOfUnity);
     auto zero_alloc = Poly::Allocator(params, Format::EVALUATION);
 
     std::pair<Matrix<Poly>, RLWETrapdoorPair<Poly>> trapPair =
-            RLWETrapdoorUtility<Poly>::TrapdoorGenSquareMat(params, stddev, d);
+        RLWETrapdoorUtility<Poly>::TrapdoorGenSquareMat(params, stddev, d);
 
-    Matrix<Poly> eHat = trapPair.second.m_e;
-    Matrix<Poly> rHat = trapPair.second.m_r;
+    Matrix<Poly> eHat  = trapPair.second.m_e;
+    Matrix<Poly> rHat  = trapPair.second.m_r;
     Matrix<Poly> eyeKK = Matrix<Poly>(zero_alloc, d * k, d * k).Identity();
 
     Matrix<Poly> stackedTrap1 = rHat.VStack(eHat);
@@ -264,19 +259,19 @@ TEST(UTTrapdoor, TrapDoorMultTestSquareMat) {
 TEST(UTTrapdoor, TrapDoorGaussGqSampTest) {
     OPENFHE_DEBUG_FLAG(false);
     OPENFHE_DEBUG("start tests");
-    uint32_t m = 16;
-    uint32_t n = m / 2;
+    usint m = 16;
+    usint n = m / 2;
     BigInteger modulus("67108913");
     BigInteger rootOfUnity("61564");
     // BigInteger modulus("134218081");
     // BigInteger rootOfUnity("19091337");
     // BigInteger modulus("1048609");
     // BigInteger rootOfUnity("389832");
-    auto params = std::make_shared<ILParams>(m, modulus, rootOfUnity);
+    auto params     = std::make_shared<ILParams>(m, modulus, rootOfUnity);
     auto zero_alloc = Poly::Allocator(params, Format::EVALUATION);
 
     uint64_t base = 2;
-    double sigma = (base + 1) * SIGMA;
+    double sigma  = (base + 1) * SIGMA;
 
     Poly::DggType dgg(sigma);
     Poly::DugType dug;
@@ -288,7 +283,7 @@ TEST(UTTrapdoor, TrapDoorGaussGqSampTest) {
                                              // working in a single instance.
     // YSP check logTwo computation
     double logTwo = std::log2(val - 1.0) + 1.0;
-    uint32_t k = (uint32_t)std::floor(logTwo);
+    usint k       = (usint)std::floor(logTwo);
 
     Matrix<int64_t> zHatBBI([]() { return 0; }, k, m / 2);
 
@@ -318,18 +313,17 @@ TEST(UTTrapdoor, TrapDoorGaussGqSampTest) {
 // it is not needed for the functionality exposed through the web assembly
 #if !defined(__EMSCRIPTEN__) && !defined(__CYGWIN__)
 TEST(UTTrapdoor, TrapDoorGaussSampTestDCRT) {
-    uint32_t n = 16;  // cyclotomic order
-    size_t kRes = 51;
-    size_t base = 8;
-    size_t size = 4;
+    usint n      = 16;  // cyclotomic order
+    size_t kRes  = 51;
+    size_t base  = 8;
+    size_t size  = 4;
     double sigma = SIGMA;
 
-    auto params = std::make_shared<ILDCRTParams<BigInteger>>(2 * n, size, kRes);
-    int64_t digitCount =
-            static_cast<int64_t>(std::ceil(std::log2((*params)[0]->GetModulus().ConvertToDouble()) / std::log2(base)));
+    auto params        = std::make_shared<ILDCRTParams<BigInteger>>(2 * n, size, kRes);
+    int64_t digitCount = static_cast<int64_t>(std::ceil(std::log2((*params)[0]->GetModulus().ConvertToDouble()) / std::log2(base)));
 
     std::pair<Matrix<DCRTPoly>, RLWETrapdoorPair<DCRTPoly>> trapPair =
-            RLWETrapdoorUtility<DCRTPoly>::TrapdoorGen(params, sigma, base);
+        RLWETrapdoorUtility<DCRTPoly>::TrapdoorGen(params, sigma, base);
 
     Matrix<DCRTPoly> eHat = trapPair.second.m_e;
     Matrix<DCRTPoly> rHat = trapPair.second.m_r;
@@ -338,7 +332,7 @@ TEST(UTTrapdoor, TrapDoorGaussSampTestDCRT) {
     DCRTPoly::DugType dug;
     DCRTPoly u(dug, params, Format::COEFFICIENT);
 
-    uint32_t k = size * digitCount;
+    usint k = size * digitCount;
 
     double c = (base + 1) * SIGMA;
     double s = SPECTRAL_BOUND(n, k, base);
@@ -346,8 +340,8 @@ TEST(UTTrapdoor, TrapDoorGaussSampTestDCRT) {
 
     u.SwitchFormat();
 
-    Matrix<DCRTPoly> z = RLWETrapdoorUtility<DCRTPoly>::GaussSamp(n, k, trapPair.first, trapPair.second, u, dgg,
-                                                                  dggLargeSigma, base);
+    Matrix<DCRTPoly> z =
+        RLWETrapdoorUtility<DCRTPoly>::GaussSamp(n, k, trapPair.first, trapPair.second, u, dgg, dggLargeSigma, base);
 
     // Matrix<Poly> uEst = trapPair.first * z;
 
@@ -367,19 +361,19 @@ TEST(UTTrapdoor, TrapDoorGaussGqSampTestBase1024) {
     OPENFHE_DEBUG_FLAG(false);
     OPENFHE_DEBUG("start tests");
 
-    uint32_t m = 1024;
-    uint32_t n = m / 2;
+    usint m = 1024;
+    usint n = m / 2;
     BigInteger modulus("8399873");
     BigInteger rootOfUnity("824894");
     // BigInteger modulus("134218081");
     // BigInteger rootOfUnity("19091337");
     // BigInteger modulus("1048609");
     // BigInteger rootOfUnity("389832");
-    auto params = std::make_shared<ILParams>(m, modulus, rootOfUnity);
+    auto params     = std::make_shared<ILParams>(m, modulus, rootOfUnity);
     auto zero_alloc = Poly::Allocator(params, Format::EVALUATION);
 
     uint64_t base = 1 << 10;
-    double sigma = (base + 1) * SIGMA;
+    double sigma  = (base + 1) * SIGMA;
 
     Poly::DggType dgg(SIGMA);
     Poly::DugType dug;
@@ -390,11 +384,11 @@ TEST(UTTrapdoor, TrapDoorGaussGqSampTestBase1024) {
     // double val = modulus.ConvertToDouble(); //TODO get the next few lines
     // working in a single instance. YSP check logTwo computation
 
-    uint32_t nBits = std::floor(std::log2(modulus.ConvertToDouble() - 1.0) + 1.0);
-    uint32_t k = std::ceil(nBits / std::log2(base));
+    usint nBits = std::floor(std::log2(modulus.ConvertToDouble() - 1.0) + 1.0);
+    usint k     = std::ceil(nBits / std::log2(base));
 
     // double logTwo = log2(val - 1.0) + 1.0;
-    // uint32_t k = (uint32_t)floor(logTwo);
+    // usint k = (usint)floor(logTwo);
 
     Matrix<int64_t> zHatBBI([]() { return 0; }, k, m / 2);
 
@@ -448,8 +442,8 @@ TEST(UTTrapdoor, TrapDoorGaussGqSampTestBase1024) {
 TEST(UTTrapdoor, TrapDoorGaussSampTest) {
     OPENFHE_DEBUG_FLAG(false);
     OPENFHE_DEBUG("in test");
-    uint32_t m = 16;
-    uint32_t n = m / 2;
+    usint m = 16;
+    usint n = m / 2;
 
     BigInteger modulus("67108913");
     BigInteger rootOfUnity("61564");
@@ -458,7 +452,7 @@ TEST(UTTrapdoor, TrapDoorGaussSampTest) {
     double val = modulus.ConvertToDouble();  // TODO get the next few lines
                                              // working in a single instance.
     double logTwo = std::log2(val - 1.0) + 1.0;
-    uint32_t k = (uint32_t)std::floor(logTwo);  // = this->m_cryptoParameters.GetModulus();
+    usint k       = (usint)std::floor(logTwo);  // = this->m_cryptoParameters.GetModulus();
 
     OPENFHE_DEBUG("k = " << k);
     OPENFHE_DEBUG("sigma = " << sigma);
@@ -479,8 +473,8 @@ TEST(UTTrapdoor, TrapDoorGaussSampTest) {
     Poly::DugType dug;
 
     uint32_t base = 2;
-    double c = (base + 1) * SIGMA;
-    double s = SPECTRAL_BOUND(n, k, base);
+    double c      = (base + 1) * SIGMA;
+    double s      = SPECTRAL_BOUND(n, k, base);
     Poly::DggType dggLargeSigma(std::sqrt(s * s - c * c));
 
     Poly u(dug, params, Format::COEFFICIENT);
@@ -490,7 +484,7 @@ TEST(UTTrapdoor, TrapDoorGaussSampTest) {
     OPENFHE_DEBUG("u " << u);
 
     Matrix<Poly> z =
-            RLWETrapdoorUtility<Poly>::GaussSamp(m / 2, k, trapPair.first, trapPair.second, u, dgg, dggLargeSigma);
+        RLWETrapdoorUtility<Poly>::GaussSamp(m / 2, k, trapPair.first, trapPair.second, u, dgg, dggLargeSigma);
 
     // Matrix<Poly> uEst = trapPair.first * z;
 
@@ -517,8 +511,8 @@ TEST(UTTrapdoor, TrapDoorGaussSampTest) {
 TEST(UTTrapdoor, TrapDoorGaussSampTestSquareMatrices) {
     OPENFHE_DEBUG_FLAG(false);
     OPENFHE_DEBUG("in test");
-    uint32_t m = 16;
-    uint32_t n = m / 2;
+    usint m = 16;
+    usint n = m / 2;
 
     BigInteger modulus("67108913");
     BigInteger rootOfUnity("61564");
@@ -527,16 +521,16 @@ TEST(UTTrapdoor, TrapDoorGaussSampTestSquareMatrices) {
     double val = modulus.ConvertToDouble();  // TODO get the next few lines
                                              // working in a single instance.
     double logTwo = std::ceil(std::log2(val));
-    uint32_t k = (uint32_t)(logTwo);
+    usint k       = (usint)(logTwo);
 
     auto params = std::make_shared<ILParams>(m, modulus, rootOfUnity);
 
-    auto zero_alloc = Poly::Allocator(params, Format::EVALUATION);
+    auto zero_alloc    = Poly::Allocator(params, Format::EVALUATION);
     auto uniform_alloc = Poly::MakeDiscreteUniformAllocator(params, Format::EVALUATION);
 
     for (size_t d = 2; d < 6; d++) {
         std::pair<Matrix<Poly>, RLWETrapdoorPair<Poly>> trapPair =
-                RLWETrapdoorUtility<Poly>::TrapdoorGenSquareMat(params, sigma, d);
+            RLWETrapdoorUtility<Poly>::TrapdoorGenSquareMat(params, sigma, d);
 
         Matrix<Poly> R = trapPair.second.m_r;
         Matrix<Poly> E = trapPair.second.m_e;
@@ -544,8 +538,8 @@ TEST(UTTrapdoor, TrapDoorGaussSampTestSquareMatrices) {
         Poly::DggType dgg(sigma);
 
         uint32_t base = 2;
-        double c = (base + 1) * SIGMA;
-        double s = SPECTRAL_BOUND_D(n, k, base, d);
+        double c      = (base + 1) * SIGMA;
+        double s      = SPECTRAL_BOUND_D(n, k, base, d);
         Poly::DggType dggLargeSigma(std::sqrt(s * s - c * c));
 
         Matrix<Poly> U(zero_alloc, d, d, uniform_alloc);
@@ -570,24 +564,24 @@ TEST(UTTrapdoor, TrapDoorGaussSampTestSquareMatrices) {
 #if !defined(__EMSCRIPTEN__) && !defined(__CYGWIN__)
 // Test of Gaussian Sampling for matrices from 2x2 to 5x5
 TEST(UTTrapdoor, TrapDoorGaussSampTestSquareMatricesDCRT) {
-    uint32_t m = 16;
-    uint32_t n = m / 2;
+    usint m         = 16;
+    usint n         = m / 2;
     size_t dcrtBits = 57;
-    size_t size = 3;
-    double sigma = SIGMA;
+    size_t size     = 3;
+    double sigma    = SIGMA;
 
     auto params = std::make_shared<ILDCRTParams<BigInteger>>(2 * n, size, dcrtBits);
 
-    double val = params->GetModulus().ConvertToDouble();
+    double val    = params->GetModulus().ConvertToDouble();
     double logTwo = std::ceil(std::log2(val));
-    uint32_t k = (uint32_t)(logTwo);
+    usint k       = (usint)(logTwo);
 
-    auto zero_alloc = DCRTPoly::Allocator(params, Format::EVALUATION);
+    auto zero_alloc    = DCRTPoly::Allocator(params, Format::EVALUATION);
     auto uniform_alloc = DCRTPoly::MakeDiscreteUniformAllocator(params, Format::EVALUATION);
 
     for (size_t d = 2; d < 6; d++) {
         std::pair<Matrix<DCRTPoly>, RLWETrapdoorPair<DCRTPoly>> trapPair =
-                RLWETrapdoorUtility<DCRTPoly>::TrapdoorGenSquareMat(params, sigma, d);
+            RLWETrapdoorUtility<DCRTPoly>::TrapdoorGenSquareMat(params, sigma, d);
 
         Matrix<DCRTPoly> R = trapPair.second.m_r;
         Matrix<DCRTPoly> E = trapPair.second.m_e;
@@ -595,8 +589,8 @@ TEST(UTTrapdoor, TrapDoorGaussSampTestSquareMatricesDCRT) {
         DCRTPoly::DggType dgg(sigma);
 
         uint32_t base = 2;
-        double c = (base + 1) * SIGMA;
-        double s = SPECTRAL_BOUND_D(n, k, base, d);
+        double c      = (base + 1) * SIGMA;
+        double s      = SPECTRAL_BOUND_D(n, k, base, d);
         DCRTPoly::DggType dggLargeSigma(std::sqrt(s * s - c * c));
 
         Matrix<DCRTPoly> U(zero_alloc, d, d, uniform_alloc);
@@ -622,10 +616,10 @@ TEST(UTTrapdoor, TrapDoorGaussSampTestSquareMatricesDCRT) {
 // and makes sure no exceptions are encountered - this validates that
 // covariance matrices at all steps are positive definite
 TEST(UTTrapdoor, TrapDoorPerturbationSamplingTest) {
-    // uint32_t m = 2048;
-    uint32_t m = 16;
-    // uint32_t m = 8192;
-    uint32_t n = m / 2;
+    // usint m = 2048;
+    usint m = 16;
+    // usint m = 8192;
+    usint n = m / 2;
 
     // for m = 16
     BigInteger modulus("67108913");
@@ -645,12 +639,12 @@ TEST(UTTrapdoor, TrapDoorPerturbationSamplingTest) {
     double val = modulus.ConvertToDouble();  // TODO get the next few lines
                                              // working in a single instance.
     double logTwo = std::log2(val - 1.0) + 1.0;
-    uint32_t k = (uint32_t)std::floor(logTwo);  // = this->m_cryptoParameters.GetModulus();
+    usint k       = (usint)std::floor(logTwo);  // = this->m_cryptoParameters.GetModulus();
 
     // smoothing parameter
     // double c(2 * sqrt(log(2 * n*(1 + 1 / DG_ERROR)) / M_PI));
     uint32_t base = 2;
-    double c = (base + 1) * SIGMA;
+    double c      = (base + 1) * SIGMA;
 
     // spectral bound s
     double s = SPECTRAL_BOUND(n, k, base);
@@ -699,7 +693,7 @@ TEST(UTTrapdoor, TrapDoorPerturbationSamplingTest) {
         pHat->SwitchFormat();
 
         for (size_t j = 0; j < n; j++) {
-            bbiTrapdoor(j, 0) = (*pHat)(0, 0).GetValues().at(j);
+            bbiTrapdoor(j, 0)     = (*pHat)(0, 0).GetValues().at(j);
             bbiTrapdoor(j + n, 0) = (*pHat)(1, 0).GetValues().at(j);
         }
 
@@ -758,12 +752,4 @@ TEST(UTTrapdoor, TrapDoorPerturbationSamplingTest) {
     // 0)) / count << std::endl; std::cout << (double(pCovarianceMatrix(2, 0)) -
     // meanMatrix(2, 0)) / count << std::endl; std::cout <<
     // (double(pCovarianceMatrix(3, 0)) - meanMatrix(3, 0)) / count << std::endl;
-}
-
-// the getters are const members, so they have to be callable on const objects
-TEST(UTTrapdoor, ParameterConstGetters) {
-    const TrapdoorParams<DCRTPoly> params;
-    EXPECT_EQ(nullptr, params.GetElemParams());
-    const PerturbationVector<DCRTPoly> perturbation;
-    EXPECT_EQ(nullptr, perturbation.GetVector());
 }

@@ -29,13 +29,14 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //==================================================================================
 
-#ifndef SRC_PKE_INCLUDE_SCHEMERNS_RNS_ADVANCEDSHE_H_
-#define SRC_PKE_INCLUDE_SCHEMERNS_RNS_ADVANCEDSHE_H_
-
-#include <string>
+#ifndef LBCRYPTO_CRYPTO_RNS_ADVANCEDSHE_H
+#define LBCRYPTO_CRYPTO_RNS_ADVANCEDSHE_H
 
 #include "lattice/lat-hal.h"
+
 #include "schemebase/base-advancedshe.h"
+
+#include <string>
 
 /**
  * @namespace lbcrypto
@@ -45,9 +46,10 @@ namespace lbcrypto {
 
 /**
  * @brief Abstract base class for derived HE algorithms
+ * @tparam Element a ring element.
  */
 class AdvancedSHERNS : public AdvancedSHEBase<DCRTPoly> {
-  public:
+public:
     virtual ~AdvancedSHERNS() = default;
 
     /////////////////////////////////////
@@ -71,4 +73,4 @@ class AdvancedSHERNS : public AdvancedSHEBase<DCRTPoly> {
 
 }  // namespace lbcrypto
 
-#endif  // SRC_PKE_INCLUDE_SCHEMERNS_RNS_ADVANCEDSHE_H_
+#endif

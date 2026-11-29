@@ -29,9 +29,9 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //==================================================================================
 
-#ifndef SRC_CORE_INCLUDE_LATTICE_LAT_HAL_H_
-#define SRC_CORE_INCLUDE_LATTICE_LAT_HAL_H_
+#ifndef LBCRYPTO_INC_LATTICE_LAT_HAL_H
+#define LBCRYPTO_INC_LATTICE_LAT_HAL_H
 
 #include "lattice/hal/lat-backend.h"
 
-#endif  // SRC_CORE_INCLUDE_LATTICE_LAT_HAL_H_
+#endif  // __LAT_HAL_H__

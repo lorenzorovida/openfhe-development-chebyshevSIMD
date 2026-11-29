@@ -29,14 +29,14 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //==================================================================================
 
-#ifndef SRC_PKE_UNITTEST_UTILS_UNITTESTEXCEPTION_H_
-#define SRC_PKE_UNITTEST_UTILS_UNITTESTEXCEPTION_H_
-
-#include <iostream>
-#include <string>
+#ifndef __UNIT_TEST_EXCEPTION_H__
+#define __UNIT_TEST_EXCEPTION_H__
 
 #include "gtest/gtest.h"
 #include "utils/demangle.h"
+
+#include <iostream>
+#include <string>
 
 // TODO (dsuponit): demangle separately for linux, MacOS and Windows. see some links below
 // https://stackoverflow.com/questions/142508/how-do-i-check-os-with-a-preprocessor-directive
@@ -53,4 +53,4 @@
     std::cerr << "Unknown exception of type \"" << name << "\" thrown from " << __func__ << "()" << std::endl; \
     EXPECT_TRUE(0 == 1) << failmsg;
 
-#endif  // SRC_PKE_UNITTEST_UTILS_UNITTESTEXCEPTION_H_
+#endif  // __UNIT_TEST_EXCEPTION_H__

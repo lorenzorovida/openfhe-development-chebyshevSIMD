@@ -29,13 +29,14 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //==================================================================================
 
-#ifndef SRC_PKE_INCLUDE_SCHEMERNS_RNS_PRE_H_
-#define SRC_PKE_INCLUDE_SCHEMERNS_RNS_PRE_H_
-
-#include <string>
+#ifndef LBCRYPTO_CRYPTO_RNS_PRE_H
+#define LBCRYPTO_CRYPTO_RNS_PRE_H
 
 #include "lattice/lat-hal.h"
+
 #include "schemebase/base-pre.h"
+
+#include <string>
 
 /**
  * @namespace lbcrypto
@@ -45,15 +46,16 @@ namespace lbcrypto {
 
 /**
  * @brief Abstract interface class for LBC PRE algorithms
+ * @tparam Element a ring element.
  */
 class PRERNS : public PREBase<DCRTPoly> {
     using ParmType = typename DCRTPoly::Params;
-    using IntType = typename DCRTPoly::Integer;
-    using DugType = typename DCRTPoly::DugType;
-    using DggType = typename DCRTPoly::DggType;
-    using TugType = typename DCRTPoly::TugType;
+    using IntType  = typename DCRTPoly::Integer;
+    using DugType  = typename DCRTPoly::DugType;
+    using DggType  = typename DCRTPoly::DggType;
+    using TugType  = typename DCRTPoly::TugType;
 
-  public:
+public:
     virtual ~PRERNS() = default;
 
     /////////////////////////////////////
@@ -77,4 +79,4 @@ class PRERNS : public PREBase<DCRTPoly> {
 
 }  // namespace lbcrypto
 
-#endif  // SRC_PKE_INCLUDE_SCHEMERNS_RNS_PRE_H_
+#endif

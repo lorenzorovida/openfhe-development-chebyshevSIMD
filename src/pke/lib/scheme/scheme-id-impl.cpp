@@ -33,11 +33,10 @@
   Functions for scheme id enums
  */
 
-#include <ostream>
-#include <string>
-
 #include "scheme/scheme-id.h"
 #include "utils/exception.h"
+#include <ostream>
+#include <string>
 
 namespace lbcrypto {
 

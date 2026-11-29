@@ -32,8 +32,8 @@
  * It is a lightweight file to be included where we need the declaration of EvalKey only
  *
  */
-#ifndef SRC_PKE_INCLUDE_KEY_EVALKEY_FWD_H_
-#define SRC_PKE_INCLUDE_KEY_EVALKEY_FWD_H_
+#ifndef __EVALKEY_FWD_H__
+#define __EVALKEY_FWD_H__
 
 #include <memory>
 
@@ -42,13 +42,9 @@ namespace lbcrypto {
 template <typename Element>
 class EvalKeyImpl;
 
-/**
- * @brief Shared pointer to an evaluation key; this is the type the public API passes around
- * @tparam Element a ring element.
- */
 template <typename Element>
 using EvalKey = std::shared_ptr<EvalKeyImpl<Element>>;
 
 }  // namespace lbcrypto
 
-#endif  // SRC_PKE_INCLUDE_KEY_EVALKEY_FWD_H_
+#endif  // __EVALKEY_FWD_H__

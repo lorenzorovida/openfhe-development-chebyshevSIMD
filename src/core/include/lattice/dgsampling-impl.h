@@ -35,18 +35,16 @@
   https://eprint.iacr.org/2018/1222.pdf
  */
 
-#ifndef SRC_CORE_INCLUDE_LATTICE_DGSAMPLING_IMPL_H_
-#define SRC_CORE_INCLUDE_LATTICE_DGSAMPLING_IMPL_H_
-
-#include <cmath>
-#include <cstdint>
-#include <memory>
-#include <random>
-#include <vector>
+#ifndef LBCRYPTO_INC_LATTICE_DGSAMPLING_IMPL_H
+#define LBCRYPTO_INC_LATTICE_DGSAMPLING_IMPL_H
 
 #include "lattice/dgsampling.h"
+
 #include "utils/inttypes.h"
 #include "utils/parallel.h"
+
+#include <memory>
+#include <vector>
 
 namespace lbcrypto {
 
@@ -63,7 +61,7 @@ void LatticeGaussSampUtility<Element>::GaussSampGq(const Element& syndrome, doub
     typename Element::PolyLargeType u = syndrome.CRTInterpolate();
 
     const typename Poly::Integer& modulus = u.GetParams()->GetModulus();
-    double sigma = stddev / (base + 1);
+    double sigma                          = stddev / (base + 1);
 
     std::vector<int64_t> m_digits = *(GetDigits(modulus, base, k));
 
@@ -93,7 +91,7 @@ void LatticeGaussSampUtility<Element>::GaussSampGq(const Element& syndrome, doub
     for (size_t i = 1; i < k; i++)
         c(i, 0) = (c(i - 1, 0) + m_digits[i]) / base;
 
-#pragma omp parallel for num_threads(OpenFHEParallelControls.GetThreadLimit(u.GetLength()))
+#pragma omp parallel for
     for (size_t j = 0; j < u.GetLength(); j++) {
         typename Element::Integer v(u.at(j));
 
@@ -139,7 +137,7 @@ void LatticeGaussSampUtility<Element>::GaussSampGqArbBase(const Element& syndrom
     typename Element::PolyLargeType u = syndrome.CRTInterpolate();
 
     const typename Poly::Integer& modulus = u.GetParams()->GetModulus();
-    double sigma = stddev / (base + 1);
+    double sigma                          = stddev / (base + 1);
 
     std::vector<int64_t> m_digits = *(GetDigits(modulus, base, k));
 
@@ -169,7 +167,7 @@ void LatticeGaussSampUtility<Element>::GaussSampGqArbBase(const Element& syndrom
     for (size_t i = 1; i < k; i++)
         c(i, 0) = (c(i - 1, 0) + (int64_t)m_digits[i]) / static_cast<double>(base);
 
-#pragma omp parallel for num_threads(OpenFHEParallelControls.GetThreadLimit(u.GetLength()))
+#pragma omp parallel for
     for (size_t j = 0; j < u.GetLength(); j++) {
         typename Element::Integer v(u.at(j));
 
@@ -215,7 +213,7 @@ void LatticeGaussSampUtility<Element>::Perturb(double sigma, size_t k, size_t n,
 
     for (size_t i = 0; i < k; i++) {
         z[i] = dgg.GenerateIntegerKarney(d / l[i], sigma / l[i]);
-        d = -z[i] * h[i];
+        d    = -z[i] * h[i];
     }
 
     (*p)[0] = (2 * base + 1) * z[0] + base * z[1];
@@ -258,7 +256,7 @@ void LatticeGaussSampUtility<Element>::SampleC(const Matrix<double>& c, size_t k
                                                typename Element::DggType& dgg, Matrix<double>* a,
                                                std::vector<int64_t>* z) {
     (*z)[k - 1] = dgg.GenerateIntegerKarney(-(*a)(k - 1, 0) / c(k - 1, 0), sigma / c(k - 1, 0));
-    *a = *a + (static_cast<double>((*z)[k - 1])) * c;
+    *a          = *a + (static_cast<double>((*z)[k - 1])) * c;
 
     for (size_t i = 0; i < k - 1; i++) {
         (*z)[i] = dgg.GenerateIntegerKarney(-(*a)(i, 0), sigma);
@@ -337,14 +335,15 @@ void LatticeGaussSampUtility<Element>::SampleMat(const Matrix<Field2n>& A, const
         Field2n dEval = D(0, 0);
         dEval.SetFormat(Format::COEFFICIENT);
         c1(0, 0) = C(d - 1, 0);
-        c0 = C.ExtractRows(0, d - 2);
+        c0       = C.ExtractRows(0, d - 2);
 
         q1 = ZSampleF(dEval, c1(0, 0), dgg, dEval.Size());
 
         Dinverse(0, 0) = D(0, 0).Inverse();
 
         qF1(0, 0) = Field2n(*q1);
-    } else if (dimD == 2) {  // dimD == 2
+    }
+    else if (dimD == 2) {  // dimD == 2
         c1 = C.ExtractRows(dimA, d - 1);
         c0 = C.ExtractRows(0, dimA - 1);
 
@@ -353,14 +352,15 @@ void LatticeGaussSampUtility<Element>::SampleMat(const Matrix<Field2n>& A, const
         for (size_t i = 0; i < dimD; i++)
             qF1(i, 0) = Field2n(q1->ExtractRows(i * n, i * n + n - 1));
 
-        Field2n det = D(0, 0) * D(1, 1) - D(0, 1) * D(1, 0);
+        Field2n det        = D(0, 0) * D(1, 1) - D(0, 1) * D(1, 0);
         Field2n detInverse = det.Inverse();
 
         Dinverse(0, 0) = D(1, 1) * detInverse;
         Dinverse(0, 1) = -D(0, 1) * detInverse;
         Dinverse(1, 0) = -D(1, 0) * detInverse;
         Dinverse(1, 1) = D(0, 0) * detInverse;
-    } else {  // dimD > 2
+    }
+    else {  // dimD > 2
         c1 = C.ExtractRows(dimA, d - 1);
         c0 = C.ExtractRows(0, dimA - 1);
 
@@ -444,7 +444,7 @@ std::shared_ptr<Matrix<int64_t>> LatticeGaussSampUtility<Element>::ZSampleF(cons
                                                                             const typename Element::DggType& dgg,
                                                                             size_t n) {
     if (f.Size() == 1) {
-        auto p = std::make_shared<Matrix<int64_t>>([]() { return 0; }, 1, 1);
+        auto p     = std::make_shared<Matrix<int64_t>>([]() { return 0; }, 1, 1);
         (*p)(0, 0) = dgg.GenerateIntegerKarney(c[0].real(), std::sqrt(f[0].real()));
         return p;
     }
@@ -455,7 +455,7 @@ std::shared_ptr<Matrix<int64_t>> LatticeGaussSampUtility<Element>::ZSampleF(cons
     f0.SetFormat(Format::EVALUATION);
     f1.SetFormat(Format::EVALUATION);
 
-    uint32_t f0_size = f0.Size();
+    usint f0_size = f0.Size();
 
     auto qZVector = std::make_shared<Matrix<int64_t>>([]() { return 0; }, f0_size * 2, 1);
 
@@ -475,13 +475,14 @@ std::shared_ptr<Matrix<int64_t>> LatticeGaussSampUtility<Element>::ZSampleF(cons
 template <class Element>
 Matrix<int32_t> LatticeGaussSampUtility<Element>::Permute(Matrix<int32_t>* p) {
     int evenPtr = 0;
-    int oddPtr = p->GetRows() / 2;
+    int oddPtr  = p->GetRows() / 2;
     Matrix<int32_t> permuted([]() { return 0; }, p->GetRows(), 1);
-    for (uint32_t i = 0; i < p->GetRows(); i++) {
+    for (usint i = 0; i < p->GetRows(); i++) {
         if (i % 2 == 0) {
             permuted(evenPtr, 0) = (*p)(i, 0);
             evenPtr++;
-        } else {
+        }
+        else {
             permuted(oddPtr, 0) = (*p)(i, 0);
             oddPtr++;
         }
@@ -500,9 +501,9 @@ void LatticeGaussSampUtility<Element>::InversePermute(std::shared_ptr<Matrix<int
     std::vector<int64_t> vectorPermuted(p->GetRows());
 
     size_t evenPtr = 0;
-    size_t oddPtr = vectorPermuted.size() / 2;
+    size_t oddPtr  = vectorPermuted.size() / 2;
     for (size_t i = 0; evenPtr < vectorPermuted.size() / 2; i += 2) {
-        vectorPermuted[i] = (*p)(evenPtr, 0);
+        vectorPermuted[i]     = (*p)(evenPtr, 0);
         vectorPermuted[i + 1] = (*p)(oddPtr, 0);
         evenPtr++;
         oddPtr++;
@@ -515,4 +516,4 @@ void LatticeGaussSampUtility<Element>::InversePermute(std::shared_ptr<Matrix<int
 
 }  // namespace lbcrypto
 
-#endif  // SRC_CORE_INCLUDE_LATTICE_DGSAMPLING_IMPL_H_
+#endif

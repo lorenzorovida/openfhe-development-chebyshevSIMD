@@ -35,19 +35,15 @@
 
 #define PROFILE  // turns on the reporting of timing results
 
-#include <cmath>
-#include <complex>
-#include <cstdint>
-#include <iomanip>
-#include <iostream>
-#include <vector>
-
 #include "openfhe.h"
+
+#include <vector>
+#include <iostream>
 
 using namespace lbcrypto;
 
 void printPrimeModuliChain(const DCRTPoly& poly) {
-    int num_primes = poly.GetNumOfElements();
+    int num_primes       = poly.GetNumOfElements();
     double total_bit_len = 0.0;
     for (int i = 0; i < num_primes; i++) {
         auto qi = poly.GetParams()->GetParams()[i]->GetModulus();
@@ -61,7 +57,7 @@ void printPrimeModuliChain(const DCRTPoly& poly) {
 double getScaleApproxError(const DCRTPoly& poly, uint32_t numPrimes, uint32_t compositeDegree, uint32_t firstModSize,
                            uint32_t scalingModSize) {
     double delta0 = std::pow(2.0, static_cast<double>(firstModSize));
-    double delta = std::pow(2.0, static_cast<double>(scalingModSize));
+    double delta  = std::pow(2.0, static_cast<double>(scalingModSize));
     // uint32_t numPrimes = poly.GetNumOfElements();
     auto q = poly.GetParams()->GetParams();
 
@@ -107,14 +103,14 @@ int main(int argc, char* argv[]) {
     // uint32_t scalingModSize   = 104;
     // uint32_t registerWordSize = 32;
     // Parameters for d=3
-    uint32_t firstModSize = 96;
-    uint32_t scalingModSize = 80;
+    uint32_t firstModSize     = 96;
+    uint32_t scalingModSize   = 80;
     uint32_t registerWordSize = 32;
 
     std::cout << "\n======EXAMPLE FOR EVALPOLY========\n" << std::endl;
 
     uint32_t multDepth = 6;
-    int argcCount = 1;
+    int argcCount      = 1;
     if (argc > 1) {
         while (argcCount < argc) {
             uint32_t paramValue = atoi(argv[argcCount]);
@@ -143,7 +139,8 @@ int main(int argc, char* argv[]) {
         }
 
         std::cout << "Completed reading input parameters!" << std::endl;
-    } else {
+    }
+    else {
         std::cout << "Using default parameters" << std::endl;
         std::cout << "First Mod Size: " << firstModSize << std::endl;
         std::cout << "Scaling Mod Size: " << scalingModSize << std::endl;
@@ -168,7 +165,7 @@ int main(int argc, char* argv[]) {
     cc->Enable(ADVANCEDSHE);
 
     const auto cryptoParamsCKKSRNS = std::dynamic_pointer_cast<CryptoParametersCKKSRNS>(cc->GetCryptoParameters());
-    uint32_t compositeDegree = cryptoParamsCKKSRNS->GetCompositeDegree();
+    uint32_t compositeDegree       = cryptoParamsCKKSRNS->GetCompositeDegree();
 
     std::cout << "-----------------------------------------------------------------" << std::endl;
     std::cout << "Composite Degree: " << compositeDegree << "\nPrime Moduli Size: "

@@ -33,14 +33,13 @@
   Parameter class to generate BGVRNS crypto context
  */
 
-#ifndef SRC_PKE_INCLUDE_SCHEME_BGVRNS_GEN_CRYPTOCONTEXT_BGVRNS_PARAMS_H_
-#define SRC_PKE_INCLUDE_SCHEME_BGVRNS_GEN_CRYPTOCONTEXT_BGVRNS_PARAMS_H_
-
-#include <cstdint>
-#include <string>
-#include <vector>
+#ifndef __GEN_CRYPTOCONTEXT_BGVRNS_PARAMS_H__
+#define __GEN_CRYPTOCONTEXT_BGVRNS_PARAMS_H__
 
 #include "scheme/gen-cryptocontext-params.h"
+
+#include <string>
+#include <vector>
 
 namespace lbcrypto {
 
@@ -53,103 +52,44 @@ template <typename T>
 class CCParams;
 //====================================================================================================================
 template <>
-/**
- * @brief Parameters for generating a BGV crypto context. Initializes the BGV defaults and disables the
- * setters that do not apply to BGV (they throw when called).
- */
 class CCParams<CryptoContextBGVRNS> : public Params {
-  public:
+public:
     CCParams() : Params(BGVRNS_SCHEME) {}
-    /**
-     * Constructor from string values; to be used by unit tests only.
-     *
-     * @param vals vector with override values in the order given by Params::getAllParamsDataMembers().
-     */
     explicit CCParams(const std::vector<std::string>& vals) : Params(vals) {}
     CCParams(const CCParams& obj) = default;
-    CCParams(CCParams&& obj) = default;
-    ~CCParams() = default;
+    CCParams(CCParams&& obj)      = default;
+    ~CCParams()                   = default;
 
     //================================================================================================================
     // DISABLE FUNCTIONS that are not applicable to BGVRNS
     //================================================================================================================
-    /**
-     * Not applicable to BGVRNS (throws).
-     *
-     * @param encryptionTechnique0 ignored.
-     */
     void SetEncryptionTechnique(EncryptionTechnique encryptionTechnique0) override {
         DISABLED_FOR_BGVRNS;
     }
-    /**
-     * Not applicable to BGVRNS (throws).
-     *
-     * @param multiplicationTechnique0 ignored.
-     */
     void SetMultiplicationTechnique(MultiplicationTechnique multiplicationTechnique0) override {
         DISABLED_FOR_BGVRNS;
     }
-    /**
-     * Not applicable to BGVRNS (throws).
-     *
-     * @param executionMode0 ignored.
-     */
     void SetExecutionMode(ExecutionMode executionMode0) override {
         DISABLED_FOR_BGVRNS;
     }
-    /**
-     * Not applicable to BGVRNS (throws).
-     *
-     * @param decryptionNoiseMode0 ignored.
-     */
     void SetDecryptionNoiseMode(DecryptionNoiseMode decryptionNoiseMode0) override {
         DISABLED_FOR_BGVRNS;
     }
-    /**
-     * Not applicable to BGVRNS (throws).
-     *
-     * @param noiseEstimate0 ignored.
-     */
     void SetNoiseEstimate(double noiseEstimate0) override {
         DISABLED_FOR_BGVRNS;
     }
-    /**
-     * Not applicable to BGVRNS (throws).
-     *
-     * @param desiredPrecision0 ignored.
-     */
     void SetDesiredPrecision(double desiredPrecision0) override {
         DISABLED_FOR_BGVRNS;
     }
-    /**
-     * Not applicable to BGVRNS (throws).
-     *
-     * @param interactiveBootCompressionLevel0 ignored.
-     */
     void SetInteractiveBootCompressionLevel(CompressionLevel interactiveBootCompressionLevel0) override {
         DISABLED_FOR_BGVRNS;
     }
-    /**
-     * Not applicable to BGVRNS (throws).
-     *
-     * @param compositeDegree0 ignored.
-     */
     void SetCompositeDegree(uint32_t compositeDegree0) override {
         DISABLED_FOR_BGVRNS;
     }
-    /**
-     * Not applicable to BGVRNS (throws).
-     *
-     * @param registerWordSize0 ignored.
-     */
     void SetRegisterWordSize(uint32_t registerWordSize0) override {
         DISABLED_FOR_BGVRNS;
     }
-    /**
-     * Not applicable to BGVRNS (throws).
-     *
-     * @param ckksDataType0 ignored.
-     */
     void SetCKKSDataType(CKKSDataType ckksDataType0) override {
         DISABLED_FOR_BGVRNS;
     }
@@ -158,4 +98,4 @@ class CCParams<CryptoContextBGVRNS> : public Params {
 
 }  // namespace lbcrypto
 
-#endif  // SRC_PKE_INCLUDE_SCHEME_BGVRNS_GEN_CRYPTOCONTEXT_BGVRNS_PARAMS_H_
+#endif  // __GEN_CRYPTOCONTEXT_BGVRNS_PARAMS_H__

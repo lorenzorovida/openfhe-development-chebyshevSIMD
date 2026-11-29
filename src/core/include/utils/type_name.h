@@ -28,15 +28,13 @@
 // OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //==================================================================================
-#ifndef SRC_CORE_INCLUDE_UTILS_TYPE_NAME_H_
-#define SRC_CORE_INCLUDE_UTILS_TYPE_NAME_H_
-
-#include <memory>
-#include <string>
-#include <type_traits>
-#include <typeinfo>
+#ifndef __TYPE_NAME_H__
+#define __TYPE_NAME_H__
 
 #include "utils/demangle.h"
+#include <typeinfo>
+#include <memory>
+#include <string>
 
 // define my own "is_shared_pointer"
 template <typename T>
@@ -77,4 +75,4 @@ std::string objectTypeName(const T& ptr) {
 }
 //=============================================================================
 
-#endif  // SRC_CORE_INCLUDE_UTILS_TYPE_NAME_H_
+#endif  // __TYPE_NAME_H__

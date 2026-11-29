@@ -1,7 +1,7 @@
 OpenFHE Lattice Cryptography Library - Arbitrary Smooth Function Evaluation
 ============================================================================
 
-[License Information](../../../LICENSE)
+[License Information](License.md)
 
 Document Description
 ===================

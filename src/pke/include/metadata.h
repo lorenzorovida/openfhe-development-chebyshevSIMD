@@ -29,16 +29,15 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //==================================================================================
 
-#ifndef SRC_PKE_INCLUDE_METADATA_H_
-#define SRC_PKE_INCLUDE_METADATA_H_
-
-#include <cstdint>
-#include <map>
-#include <memory>
-#include <ostream>
-#include <string>
+#ifndef LBCRYPTO_CRYPTO_METADATA_H
+#define LBCRYPTO_CRYPTO_METADATA_H
 
 #include "utils/exception.h"
+
+#include <map>
+#include <memory>
+#include <string>
+#include <ostream>
 
 namespace lbcrypto {
 
@@ -49,85 +48,67 @@ using MetadataMap = std::shared_ptr<std::map<std::string, std::shared_ptr<Metada
  * @brief Empty metadata container
  */
 class Metadata {
-  public:
+public:
     /**
-     * Default constructor
-     */
+   * Default constructor
+   */
     Metadata() {}
 
     /**
-     * Copy constructor
-     *
-     * @param mdata metadata object to copy (the base class carries no state)
-     */
-    Metadata(const Metadata& mdata) = default;
+   * Copy constructor
+   */
+    Metadata(const Metadata& mdata) {
+        Metadata();
+    }
 
     /**
-     * Destructor
-     */
+   * Destructor
+   */
     virtual ~Metadata() {}
 
     /**
-     * This method creates a copy of the Metadata object
-     * wrapped in a shared_ptr
-     *
-     * @return the copy
-     */
+   * This method creates a copy of the Metadata object
+   * wrapped in a shared_ptr
+   */
     virtual std::shared_ptr<Metadata> Clone() const {
         return std::make_shared<Metadata>();
     }
 
     /**
-     * Equality operator for Metadata.
-     * Unless overriden by subclasses, Metadata does not carry any
-     * metadata, so all Metadata objects are equal.
-     *
-     * @param mdata metadata object to compare with
-     * @return true if the objects are equal
-     */
+   * Equality operator for Metadata.
+   * Unless overriden by subclasses, Metadata does not carry any
+   * metadata, so all Metadata objects are equal.
+   */
     virtual bool operator==(const Metadata& mdata) const {
         return true;
     }
 
     /**
-     * Inequality operator, implemented by a call to the
-     * equality operator.
-     *
-     * @param mdata metadata object to compare with
-     * @return true if the objects differ
-     */
+   * Inequality operator, implemented by a call to the
+   * equality operator.
+   */
     virtual bool operator!=(const Metadata& mdata) const {
         return !(*this == mdata);
     }
 
     /**
-     * << operator implements by calling member method PrintMetadata.
-     * This is a friend method and cannot be overriden by subclasses.
-     *
-     * @param out output stream
-     * @param m metadata object to print
-     * @return the output stream
-     */
+   * << operator implements by calling member method PrintMetadata.
+   * This is a friend method and cannot be overriden by subclasses.
+   */
     friend std::ostream& operator<<(std::ostream& out, const Metadata& m) {
         m.PrintMetadata(out);
         return out;
     }
 
     /**
-     * save method for serialization
-     *
-     * @param ar archive to write to
-     * @param version serialization version of the object
-     */
+   * save method for serialization
+   */
     template <class Archive>
     void save(Archive& ar, std::uint32_t const version) const {}
 
     /**
-     * load method for serialization
-     *
-     * @param ar archive to read from
-     * @param version serialization version of the archived object
-     */
+   * load method for serialization
+   */
     template <class Archive>
     void load(Archive& ar, std::uint32_t const version) {
         if (version > SerializedVersion()) {
@@ -137,31 +118,24 @@ class Metadata {
     }
 
     /**
-     * SerializedObjectName method for serialization
-     *
-     * @return the name of the class
-     */
+   * SerializedObjectName method for serialization
+   */
     virtual std::string SerializedObjectName() const {
         return "Metadata";
     }
 
     /**
-     * SerializedVersion method for serialization
-     *
-     * @return the current serialization version
-     */
+   * SerializedVersion method for serialization
+   */
     static uint32_t SerializedVersion() {
         return 1;
     }
 
-  protected:
+protected:
     /**
-     * A method that prints the contents of metadata objects.
-     * Please override in subclasses to print all members.
-     *
-     * @param out output stream
-     * @return the output stream
-     */
+    * A method that prints the contents of metadata objects.
+    * Please override in subclasses to print all members.
+    */
     virtual std::ostream& PrintMetadata(std::ostream& out) const {
         OPENFHE_THROW("Not implemented");
     }
@@ -169,4 +143,4 @@ class Metadata {
 
 }  // end namespace lbcrypto
 
-#endif  // SRC_PKE_INCLUDE_METADATA_H_
+#endif

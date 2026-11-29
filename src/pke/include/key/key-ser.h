@@ -33,8 +33,8 @@
   serialize keys; include this in any app that needs to serialize these objects
  */
 
-#ifndef SRC_PKE_INCLUDE_KEY_KEY_SER_H_
-#define SRC_PKE_INCLUDE_KEY_KEY_SER_H_
+#ifndef __KEY_SER_H__
+#define __KEY_SER_H__
 
 #include "key/evalkeyrelin.h"
 #include "utils/serial.h"
@@ -45,4 +45,4 @@ CEREAL_REGISTER_TYPE(lbcrypto::EvalKeyRelinImpl<lbcrypto::DCRTPoly>);
 CEREAL_REGISTER_POLYMORPHIC_RELATION(lbcrypto::EvalKeyImpl<lbcrypto::DCRTPoly>,
                                      lbcrypto::EvalKeyRelinImpl<lbcrypto::DCRTPoly>);
 
-#endif  // SRC_PKE_INCLUDE_KEY_KEY_SER_H_
+#endif  // __KEY_SER_H__

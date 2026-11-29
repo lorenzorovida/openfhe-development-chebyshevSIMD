@@ -28,8 +28,8 @@
 // OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //==================================================================================
-#ifndef SRC_PKE_UNITTEST_UTILS_UNITTESTREADCSVDATA_H_
-#define SRC_PKE_UNITTEST_UTILS_UNITTESTREADCSVDATA_H_
+#ifndef __UNITTESTREADCSVDATA_H__
+#define __UNITTESTREADCSVDATA_H__
 
 #include <string>
 #include <vector>
@@ -47,4 +47,4 @@ std::vector<std::string> tokenize(const std::string& str, const char delim);
 
 std::vector<std::vector<std::string>> readDataFile(const std::string& dataFileName);
 
-#endif  // SRC_PKE_UNITTEST_UTILS_UNITTESTREADCSVDATA_H_
+#endif  // __UNITTESTREADCSVDATA_H__
