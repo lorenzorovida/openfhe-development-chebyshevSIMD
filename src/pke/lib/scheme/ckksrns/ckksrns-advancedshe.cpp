@@ -49,6 +49,26 @@ CKKS implementation. See https://eprint.iacr.org/2020/1118 for details.
 
 namespace lbcrypto {
 
+// Fork (fresh, OpenFHE 1.6.1): MakeCKKSPackedPlaintext throws "Scaling factor too small" when every value rounds to 0
+// at the plaintext's scale. The batched Chebyshev code produces such vectors (long-division remainders ~1e-17);
+// encoding exact zeros is what OpenFHE 1.5 effectively did. Anything else still throws.
+template <typename CC, typename V, typename P>
+static Plaintext MakePackedOrZero(const CC& cc, const V& v, size_t scaleDeg, uint32_t level, P params, uint32_t slots) {
+    try {
+        return cc->MakeCKKSPackedPlaintext(v, scaleDeg, level, params, slots);
+    }
+    catch (const OpenFHEException&) {
+        double maxAbs = 0.0;
+        for (const auto& x : v)
+            maxAbs = std::max(maxAbs, double(std::abs(x)));
+        const auto cp = std::dynamic_pointer_cast<CryptoParametersCKKSRNS>(cc->GetCryptoParameters());
+        if (maxAbs * cp->GetScalingFactorReal(level) >= 16.0)
+            throw;
+        return cc->MakeCKKSPackedPlaintext(V(v.size()), scaleDeg, level, params, slots);
+    }
+}
+
+
 //------------------------------------------------------------------------------
 // LINEAR WEIGHTED SUM
 //------------------------------------------------------------------------------
@@ -243,7 +263,7 @@ static inline Ciphertext<DCRTPoly> internalEvalLinearWSumMutableBatch(
 
         //std::cout << i << "/" << setOfConstants[0].size() << ", new tmp: " << tmp.size() << ", " << tmp[0] << ", " << tmp[1] << ", " << tmp[2] << std::endl;
 
-        constantsPtxt[i] = cc->MakeCKKSPackedPlaintext(tmp, 1, ciphertexts[0]->GetLevel(),
+        constantsPtxt[i] = MakePackedOrZero(cc, tmp, 1, ciphertexts[0]->GetLevel(),
                                                        nullptr, ciphertexts[0]->GetSlots());
 
     }
@@ -935,7 +955,7 @@ static Ciphertext<DCRTPoly> InnerEvalChebyshevPSBatch(ConstCiphertext<DCRTPoly>&
             std::vector<double> coeffs;
             for (size_t i = 0; i < divcsVec.size(); i++) coeffs.push_back(divcsVec[i]->q[1]);
 
-            cu = cc->EvalMult(T.front(), cc->MakeCKKSPackedPlaintext(coeffs, 1, T.front()->GetLevel(),
+            cu = cc->EvalMult(T.front(), MakePackedOrZero(cc, coeffs, 1, T.front()->GetLevel(),
                                                                      nullptr, T.front()->GetSlots()));
             cc->ModReduceInPlace(cu);
         }
@@ -966,7 +986,7 @@ static Ciphertext<DCRTPoly> InnerEvalChebyshevPSBatch(ConstCiphertext<DCRTPoly>&
             freeTerms.push_back(divcsVec[i]->q.front() / 2.0);
         }
 
-        Plaintext freeTermsPtxt = cc->MakeCKKSPackedPlaintext(freeTerms, 1, cu->GetLevel(),
+        Plaintext freeTermsPtxt = MakePackedOrZero(cc, freeTerms, 1, cu->GetLevel(),
                                                               nullptr, cu->GetSlots());
         cu = cc->EvalAdd(cu, freeTermsPtxt);
         // Need to reduce levels up to the level of T2[m-1].
@@ -1035,7 +1055,7 @@ static Ciphertext<DCRTPoly> InnerEvalChebyshevPSBatch(ConstCiphertext<DCRTPoly>&
             freeTerms.push_back(divqrVec[i]->q.front() / 2.0);
         }
 
-        Plaintext ptxt = cc->MakeCKKSPackedPlaintext(freeTerms, 1, qu->GetLevel(),
+        Plaintext ptxt = MakePackedOrZero(cc, freeTerms, 1, qu->GetLevel(),
                                                      nullptr, qu->GetSlots());
         qu = cc->EvalAdd(qu, ptxt);
         // The number of levels of qu is the same as the number of levels of T[k-1] or T[k-1] + 1.
@@ -1081,7 +1101,7 @@ static Ciphertext<DCRTPoly> InnerEvalChebyshevPSBatch(ConstCiphertext<DCRTPoly>&
             freeTerms.push_back(s2Vec[i].front() / 2.0);
         }
 
-        Plaintext ptxt = cc->MakeCKKSPackedPlaintext(freeTerms, 1, su->GetLevel(), nullptr, su->GetSlots());
+        Plaintext ptxt = MakePackedOrZero(cc, freeTerms, 1, su->GetLevel(), nullptr, su->GetSlots());
         cc->EvalAddInPlace(su, ptxt);
 
         // The number of levels of su is the same as the number of levels of T[k-1] or T[k-1] + 1. Need to reduce it to T2[m-1] + 1.
@@ -1100,7 +1120,7 @@ static Ciphertext<DCRTPoly> InnerEvalChebyshevPSBatch(ConstCiphertext<DCRTPoly>&
             terms.push_back(divcsVec[i]->q.front() / 2.0);
         }
 
-        Plaintext ptxt = cc->MakeCKKSPackedPlaintext(terms, 1, T2[m - 1]->GetLevel(), nullptr, T2[m - 1]->GetSlots());
+        Plaintext ptxt = MakePackedOrZero(cc, terms, 1, T2[m - 1]->GetLevel(), nullptr, T2[m - 1]->GetSlots());
         result = cc->EvalAdd(T2[m - 1], ptxt);
     }
 
@@ -1207,7 +1227,7 @@ static Ciphertext<DCRTPoly> InnerEvalChebyshevPSBatchRepeated(ConstCiphertext<DC
                 coeffsRep.insert(coeffsRep.end(), coeffs.begin(), coeffs.end());
             }
 
-            cu = cc->EvalMult(T.front(), cc->MakeCKKSPackedPlaintext(coeffsRep, 1, T.front()->GetLevel(),
+            cu = cc->EvalMult(T.front(), MakePackedOrZero(cc, coeffsRep, 1, T.front()->GetLevel(),
                                                                      nullptr, T.front()->GetSlots()));
             cc->ModReduceInPlace(cu);
         }
@@ -1243,7 +1263,7 @@ static Ciphertext<DCRTPoly> InnerEvalChebyshevPSBatchRepeated(ConstCiphertext<DC
             freeTermsRep.insert(freeTermsRep.end(), freeTerms.begin(), freeTerms.end());
         }
 
-        Plaintext freeTermsPtxt = cc->MakeCKKSPackedPlaintext(freeTermsRep, 1, cu->GetLevel(),
+        Plaintext freeTermsPtxt = MakePackedOrZero(cc, freeTermsRep, 1, cu->GetLevel(),
                                                               nullptr, cu->GetSlots());
         cu = cc->EvalAdd(cu, freeTermsPtxt);
         // Need to reduce levels up to the level of T2[m-1].
@@ -1325,7 +1345,7 @@ static Ciphertext<DCRTPoly> InnerEvalChebyshevPSBatchRepeated(ConstCiphertext<DC
             freeTermsRep.insert(freeTermsRep.end(), freeTerms.begin(), freeTerms.end());
         }
 
-        Plaintext ptxt = cc->MakeCKKSPackedPlaintext(freeTermsRep, 1, qu->GetLevel(),
+        Plaintext ptxt = MakePackedOrZero(cc, freeTermsRep, 1, qu->GetLevel(),
                                                      nullptr, qu->GetSlots());
         qu = cc->EvalAdd(qu, ptxt);
         // The number of levels of qu is the same as the number of levels of T[k-1] or T[k-1] + 1.
@@ -1375,7 +1395,7 @@ static Ciphertext<DCRTPoly> InnerEvalChebyshevPSBatchRepeated(ConstCiphertext<DC
             freeTermsRep.insert(freeTermsRep.end(), freeTerms.begin(), freeTerms.end());
         }
 
-        Plaintext ptxt = cc->MakeCKKSPackedPlaintext(freeTermsRep, 1, su->GetLevel(), nullptr, su->GetSlots());
+        Plaintext ptxt = MakePackedOrZero(cc, freeTermsRep, 1, su->GetLevel(), nullptr, su->GetSlots());
         cc->EvalAddInPlace(su, ptxt);
 
         // The number of levels of su is the same as the number of levels of T[k-1] or T[k-1] + 1. Need to reduce it to T2[m-1] + 1.
@@ -1399,7 +1419,7 @@ static Ciphertext<DCRTPoly> InnerEvalChebyshevPSBatchRepeated(ConstCiphertext<DC
             termsRep.insert(termsRep.end(), terms.begin(), terms.end());
         }
 
-        Plaintext ptxt = cc->MakeCKKSPackedPlaintext(termsRep, 1, T2[m - 1]->GetLevel(), nullptr, T2[m - 1]->GetSlots());
+        Plaintext ptxt = MakePackedOrZero(cc, termsRep, 1, T2[m - 1]->GetLevel(), nullptr, T2[m - 1]->GetSlots());
         result = cc->EvalAdd(T2[m - 1], ptxt);
     }
 
@@ -1621,7 +1641,7 @@ static inline Ciphertext<DCRTPoly> internalEvalChebyshevSeriesPSBatchWithPrecomp
             std::vector<double> coeffs;
             for (size_t i = 0; i < divcsVec.size(); i++) coeffs.push_back(divcsVec[i]->q[1]);
 
-            cu = cc->EvalMult(T.front(), cc->MakeCKKSPackedPlaintext(coeffs, 1, T.front()->GetLevel(),
+            cu = cc->EvalMult(T.front(), MakePackedOrZero(cc, coeffs, 1, T.front()->GetLevel(),
                                                                      nullptr, T.front()->GetSlots()));
             cc->ModReduceInPlace(cu);
         }
@@ -1651,7 +1671,7 @@ static inline Ciphertext<DCRTPoly> internalEvalChebyshevSeriesPSBatchWithPrecomp
             freeTerms.push_back(divcsVec[i]->q.front() / 2.0);
         }
 
-        Plaintext freeTermsPtxt = cc->MakeCKKSPackedPlaintext(freeTerms, 1, cu->GetLevel(),
+        Plaintext freeTermsPtxt = MakePackedOrZero(cc, freeTerms, 1, cu->GetLevel(),
                                                                        nullptr, cu->GetSlots());
         cu = cc->EvalAdd(cu, freeTermsPtxt);
 
@@ -1721,7 +1741,7 @@ static inline Ciphertext<DCRTPoly> internalEvalChebyshevSeriesPSBatchWithPrecomp
             freeTerms.push_back(divqrVec[i]->q.front() / 2.0);
         }
 
-        Plaintext ptxt = cc->MakeCKKSPackedPlaintext(freeTerms, 1, qu->GetLevel(),
+        Plaintext ptxt = MakePackedOrZero(cc, freeTerms, 1, qu->GetLevel(),
                                                      nullptr, qu->GetSlots());
         qu = cc->EvalAdd(qu, ptxt);
         // The number of levels of qu is the same as the number of levels of T[k-1] + 1.
@@ -1766,7 +1786,7 @@ static inline Ciphertext<DCRTPoly> internalEvalChebyshevSeriesPSBatchWithPrecomp
             freeTerms.push_back(s2Vec[i].front() / 2.0);
         }
 
-        Plaintext ptxt = cc->MakeCKKSPackedPlaintext(freeTerms, 1, su->GetLevel(), nullptr, su->GetSlots());
+        Plaintext ptxt = MakePackedOrZero(cc, freeTerms, 1, su->GetLevel(), nullptr, su->GetSlots());
         cc->EvalAddInPlace(su, ptxt);
 
         // The number of levels of su is the same as the number of levels of T[k-1] + 1.
@@ -1788,7 +1808,7 @@ static inline Ciphertext<DCRTPoly> internalEvalChebyshevSeriesPSBatchWithPrecomp
             terms.push_back(divcsVec[i]->q.front() / 2.0);
         }
 
-        Plaintext ptxt = cc->MakeCKKSPackedPlaintext(terms, 1, T2[m - 1]->GetLevel(), nullptr, T2[m - 1]->GetSlots());
+        Plaintext ptxt = MakePackedOrZero(cc, terms, 1, T2[m - 1]->GetLevel(), nullptr, T2[m - 1]->GetSlots());
         result = cc->EvalAdd(T2[m - 1], ptxt);
     }
 
@@ -1913,7 +1933,7 @@ static inline Ciphertext<DCRTPoly> internalEvalChebyshevSeriesPSBatchRepeatedWit
                 coeffsRep.insert(coeffsRep.end(), coeffs.begin(), coeffs.end());
             }
 
-            cu = cc->EvalMult(T.front(), cc->MakeCKKSPackedPlaintext(coeffsRep, 1, T.front()->GetLevel(),
+            cu = cc->EvalMult(T.front(), MakePackedOrZero(cc, coeffsRep, 1, T.front()->GetLevel(),
                                                                      nullptr, T.front()->GetSlots()));
             cc->ModReduceInPlace(cu);
         }
@@ -1948,7 +1968,7 @@ static inline Ciphertext<DCRTPoly> internalEvalChebyshevSeriesPSBatchRepeatedWit
             freeTermsRep.insert(freeTermsRep.end(), freeTerms.begin(), freeTerms.end());
         }
 
-        Plaintext freeTermsPtxt = cc->MakeCKKSPackedPlaintext(freeTermsRep, 1, cu->GetLevel(),
+        Plaintext freeTermsPtxt = MakePackedOrZero(cc, freeTermsRep, 1, cu->GetLevel(),
                                                               nullptr, cu->GetSlots());
         cu = cc->EvalAdd(cu, freeTermsPtxt);
 
@@ -2023,7 +2043,7 @@ static inline Ciphertext<DCRTPoly> internalEvalChebyshevSeriesPSBatchRepeatedWit
             freeTermsRep.insert(freeTermsRep.end(), freeTerms.begin(), freeTerms.end());
         }
 
-        Plaintext ptxt = cc->MakeCKKSPackedPlaintext(freeTermsRep, 1, qu->GetLevel(),
+        Plaintext ptxt = MakePackedOrZero(cc, freeTermsRep, 1, qu->GetLevel(),
                                                      nullptr, qu->GetSlots());
         qu = cc->EvalAdd(qu, ptxt);
         // The number of levels of qu is the same as the number of levels of T[k-1] + 1.
@@ -2073,7 +2093,7 @@ static inline Ciphertext<DCRTPoly> internalEvalChebyshevSeriesPSBatchRepeatedWit
             freeTermsRep.insert(freeTermsRep.end(), freeTerms.begin(), freeTerms.end());
         }
 
-        Plaintext ptxt = cc->MakeCKKSPackedPlaintext(freeTermsRep, 1, su->GetLevel(), nullptr, su->GetSlots());
+        Plaintext ptxt = MakePackedOrZero(cc, freeTermsRep, 1, su->GetLevel(), nullptr, su->GetSlots());
         cc->EvalAddInPlace(su, ptxt);
 
         // The number of levels of su is the same as the number of levels of T[k-1] + 1.
@@ -2100,7 +2120,7 @@ static inline Ciphertext<DCRTPoly> internalEvalChebyshevSeriesPSBatchRepeatedWit
             termsRep.insert(termsRep.end(), terms.begin(), terms.end());
         }
 
-        Plaintext ptxt = cc->MakeCKKSPackedPlaintext(termsRep, 1, T2[m - 1]->GetLevel(), nullptr, T2[m - 1]->GetSlots());
+        Plaintext ptxt = MakePackedOrZero(cc, termsRep, 1, T2[m - 1]->GetLevel(), nullptr, T2[m - 1]->GetSlots());
         result = cc->EvalAdd(T2[m - 1], ptxt);
     }
 
